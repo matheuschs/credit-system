@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import ScoreBadge from '../../components/ScoreBadge.jsx';
+import ScoreRing from '../../components/ScoreRing.jsx';
 import { api } from '../../services/api.js';
 import { useSend } from '../../hooks/useSend.js';
 import { brl } from '../../components/MoneyFields.jsx';
@@ -152,7 +153,7 @@ export default function Sheet({ customerId, me, methods, onChange }) {
           </>
         )}
         <span className="spacer" />
-        <span>Score <ScoreBadge score={data.score.score} band={data.score.band} /></span>
+        <ScoreRing size={44} score={data.score.score} band={data.score.band} label />
       </div>
       {error && <p role="alert">{error}</p>}
       <form className="paper grid" key={`c${c.id}`} onSubmit={(e) => { e.preventDefault(); patch(`/customers/${c.id}`, Object.fromEntries(new FormData(e.target))); }}>

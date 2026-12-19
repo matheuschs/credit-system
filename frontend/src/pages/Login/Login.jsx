@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { api } from '../../services/api.js';
 
+import ThemeToggle from '../../components/ThemeToggle.jsx';
+
 export default function Login({ onLogin, initialError }) {
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
@@ -18,6 +20,7 @@ export default function Login({ onLogin, initialError }) {
 
   return (
     <main className="login">
+      <div className="theme-corner"><ThemeToggle /></div>
       <h1>Gestão da loja</h1>
       <p className="note">Entre com seu e-mail e senha.</p>
       <form onSubmit={submit}>

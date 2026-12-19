@@ -3,7 +3,7 @@ import { api } from '../../services/api.js';
 import { brl } from '../../components/MoneyFields.jsx';
 import { Search } from 'lucide-react';
 import PageHead from '../../components/PageHead.jsx';
-import ScoreBadge from '../../components/ScoreBadge.jsx';
+import ScoreRing from '../../components/ScoreRing.jsx';
 import Modal from '../../components/Modal.jsx';
 import Sheet from './Sheet.jsx';
 
@@ -25,17 +25,26 @@ export default function Credit({ me }) {
       <PageHead title="Crediário">
         <button onClick={() => setPicking(true)}><Search size={16} aria-hidden="true" /> Abrir ficha de cliente</button>
       </PageHead>
-      <p className="note">Clique no nome do cliente para abrir a ficha.</p>
+      <p className="note">Clique em um cliente para abrir a ficha.</p>
       {error && <p role="alert">{error}</p>}
-      {!debtors.length && <p>Nenhum cliente com saldo em aberto.</p>}
-      <ul>
+      {!debtors.length && (
+        <div className="empty">
+          <strong>Nenhum cliente com saldo em aberto</strong>
+          <span>Quando uma venda for feita no crediário, o cliente aparece aqui.</span>
+        </div>
+      )}
+      <div className="people">
         {debtors.map((c) => (
-          <li key={c.id}>
-            <button onClick={() => setOpen(c)}><ScoreBadge score={c.score.score} band={c.score.band} /> {c.full_name}</button> deve {brl(c.debt)}
-            {Number(c.overdue) > 0 && <strong> (atrasado: {brl(c.overdue)})</strong>}
-          </li>
+          <button key={c.id} className="person" onClick={() => setOpen(c)}>
+            <ScoreRing score={c.score.score} band={c.score.band} />
+            <span className="who">
+              <strong>{c.full_name}</strong>
+              <span className="owes">Deve {brl(c.debt)}</span>
+              {Number(c.overdue) > 0 && <span className="late">Atrasado: {brl(c.overdue)}</span>}
+            </span>
+          </button>
         ))}
-      </ul>
+      </div>
       {picking && (
         <Modal title="Abrir ficha de cliente" onClose={() => setPicking(false)}>
           <form onSubmit={(e) => { e.preventDefault(); const c = customers.find((x) => x.id === new FormData(e.target).get('customer')); if (c) { setPicking(false); setOpen(c); } }}>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ClipboardList, FileText, HandCoins, KeyRound, LayoutDashboard, LogOut, Package, Receipt, ShieldCheck, ShoppingCart, Truck, UserRound, Wallet } from 'lucide-react';
+import ThemeToggle from './components/ThemeToggle.jsx';
 import { api } from './services/api.js';
 import Login from './pages/Login/Login.jsx';
 import Dashboard from './pages/Dashboard/Dashboard.jsx';
@@ -50,7 +51,7 @@ export default function App() {
   const admin = user.role === 'ADMIN';
   const current = tab ?? (admin ? 'dashboard' : 'sales');
   const pages = {
-    dashboard: <Dashboard />, sales: <Sales me={user} />, credit: <Credit me={user} />, purchases: <Purchases />,
+    dashboard: <Dashboard onNavigate={setTab} />, sales: <Sales me={user} />, credit: <Credit me={user} />, purchases: <Purchases />,
     customers: <Records kind="customers" me={user} />, products: <Records kind="products" me={user} />, suppliers: <Records kind="suppliers" me={user} />,
     cash: <Cash />, accounts: <Accounts />, expenses: <Expenses />, users: <Users me={user} />, account: <Account onChanged={leave} />,
   };
@@ -77,10 +78,11 @@ export default function App() {
       </aside>
       <div className="content">
         <header>
+          <ThemeToggle />
           <span>{user.name} <small>{admin ? 'Empresário' : 'Funcionário'}</small></span>
           <button className="ghost" onClick={logout}><LogOut size={16} aria-hidden="true" /> Sair</button>
         </header>
-        <main key={current}>
+        <main key={current} className={current === 'dashboard' ? 'wide' : undefined}>
           {error && <p role="alert">{error}</p>}
           {pages[current]}
         </main>

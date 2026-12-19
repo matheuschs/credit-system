@@ -59,4 +59,9 @@ test('painel: faturamento, recebido, gastos sem duplicar e estoque baixo', async
   assert.equal(data.accounts.overdue, '10.00');
   assert.deepEqual(data.spending, [{ kind: 'ACCOUNT', classification: 'BUSINESS', total: '20.00' }]);
   assert.equal(data.low_stock[0].stock_quantity, 3);
+  assert.deepEqual([data.prev_received, data.prev_expenses, data.credit.overdue_count], ['0.00', '0.00', 0]);
+  assert.deepEqual([data.gasoline, data.receivable, data.scheduled, data.ranking.length], ['0.00', '0.00', '0.00', 0]);
+  const series = await get('/dashboard/series?months=3');
+  assert.equal(series.length, 3);
+  assert.deepEqual([series[2].received, series[2].accounts, series[0].received], ['200.00', '20.00', '0.00']);
 });

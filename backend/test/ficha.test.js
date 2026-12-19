@@ -77,6 +77,10 @@ test('ficha: venda avulsa, datas antigas, edição de linha e indicadores', asyn
   assert.equal((await get(path)).score.score, 2); // correção do empresário não penaliza
   assert.equal((await get('/credit/customers'))[0].score.score, 2);
 
+  const year = await get('/dashboard?from=2020-01-01&to=2020-12-31');
+  assert.deepEqual([year.receivable, year.scheduled], ['1000.00', '1100.00']); // o que falta receber das parcelas do período
+  assert.deepEqual([year.ranking[0].full_name, year.ranking[0].score], ['C', 2]);
+
   const other = await call(`${path}/sheets`.replace(path, `/credit/customers/${customer.id}`), {
     description: 'Fogão', sold_on: '2020-04-01', total: '600', installments: 3, first_due_date: '2020-05-01',
   });
