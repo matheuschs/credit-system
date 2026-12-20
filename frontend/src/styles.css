@@ -329,3 +329,49 @@ table.sub th { background: var(--table-head); }
 .wide-seg .count { margin-left: .35rem; padding: 0 .5rem; border-radius: 99px; background: var(--surface); color: var(--ink); font-size: .8rem; }
 .wide-seg button[aria-pressed=true] .count { background: rgb(255 255 255 / 22%); color: var(--on-action); }
 .desc.nowrap { flex-wrap: nowrap; } .desc.nowrap > span:first-child { flex: none; }
+
+/* ---------- responsividade mobile (desktop permanece igual) ---------- */
+@media (max-width: 52rem) {
+  header { flex-wrap: wrap; justify-content: space-between; gap: .5rem .75rem; padding: .6rem 1rem; }
+  header > span { font-size: .95rem; }
+  header .theme-toggle { padding: .4rem .7rem; }
+
+  /* main.wide tem especificidade maior que main; precisa do override aqui */
+  main, main.wide { padding: 1.1rem 1rem 3rem; }
+
+  .hero-text { min-width: 0; }
+  .filters label, .period label { min-width: 0; flex: 1 1 100%; }
+  .filters .search { flex-basis: 100%; }
+
+  .people, .dash-bottom, .stats { grid-template-columns: 1fr; }
+  .pair { grid-template-columns: 1fr; }
+  .desc.nowrap, .worst li { flex-wrap: wrap; }
+
+  /* tabelas largas rolam dentro do cartão em vez de esmagar a tela */
+  .scroll { -webkit-overflow-scrolling: touch; }
+  .scroll > table { min-width: 44rem; }
+
+  .modal { width: 96vw; max-height: 94vh; }
+  .modal-head { padding: .7rem 1rem; }
+  .modal-body { padding: 1rem; }
+  .modal .paper { overflow-x: auto; }
+  .ledger th, .ledger td { padding: .4rem .5rem; font-size: .9rem; }
+  .table-card > h2, .pager { padding-inline: 1rem; }
+}
+
+@media (max-width: 30rem) {
+  .theme-toggle span { display: none; }
+  .theme-toggle { justify-content: center; }
+  header > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
+  .page-head h1, .hero-text h1 { font-size: 1.45rem; }
+  .head-actions, .hero-head .head-actions { width: 100%; }
+  .head-actions button { flex: 1 1 auto; }
+
+  .kpis .dash-value { font-size: 1.15rem; white-space: normal; }
+  .card, .panel, .summary { padding: 1rem; }
+  form { padding: 1rem; gap: .8rem; }
+  fieldset { grid-template-columns: 1fr; }
+  .sheet-nav { flex-wrap: wrap; }
+  .pager { justify-content: center; text-align: center; }
+}

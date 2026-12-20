@@ -1,114 +1,140 @@
-# Publicar: frontend na Vercel + backend e PostgreSQL na Railway
-
-Arquitetura recomendada:
+# Deploy em três serviços: Vercel + Render + Neon
 
 ```
-Navegador  ──▶  Vercel (frontend estático, HTTPS)
-                    │  /api/*  (rewrite transparente)
-                    ▼
-              Railway (Express, HTTPS)
-                    │  DATABASE_URL (rede privada)
-                    ▼
-              Railway PostgreSQL
+Navegador ──▶ Vercel (frontend estático, HTTPS)
+                  │  /api/*  → rewrite transparente
+                  ▼
+              Render (Express, HTTPS, *.onrender.com)
+                  │  DATABASE_URL (com pooler)
+                  ▼
+              Neon PostgreSQL (região São Paulo)
 ```
 
-O navegador fala **somente** com a Vercel. O `vercel.json` redireciona `/api/*` para a Railway. Por isso não há CORS entre domínios diferentes e o cookie de sessão continua sendo "same-site" — não é preciso `SameSite=None`.
+O navegador fala **somente** com a Vercel. O `vercel.json` redireciona `/api/*` para o Render, então não há CORS entre domínios e o cookie continua "same-site" — `COOKIE_SAMESITE` permanece `strict`.
 
-## Antes de começar
+Nenhuma mudança de código é necessária: o backend já lê `DATABASE_URL`, `PORT` e as demais variáveis do ambiente, e o `pg` aceita a URL do Neon com `sslmode=require`.
 
-- Código no GitHub. Confira: `git ls-files | grep "\.env$"` não deve mostrar nada.
-- `JWT_SECRET` forte: `openssl rand -hex 48`.
-- **Planos:** o Hobby da Vercel é apenas para uso pessoal/não-comercial (os [Termos](https://vercel.com/legal/terms) proíbem uso comercial). Para uma loja de verdade, use Vercel Pro. A Railway tem um plano **Free permanente** com $5 de crédito por mês; os serviços **dormem** após alguns minutos sem tráfego e o banco tem volume de 0,5 GB. Para serviço sempre ligado, backup e HA, use Railway Hobby ($5/mês). Fontes: [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Railway Free](https://docs.railway.com/pricing/free-plan), [Railway Postgres](https://docs.railway.com/databases/postgresql).
+> **Planos:** os três free são utilizáveis sem cartão. A Render dorme após 15 min ocioso (~1 min para acordar); o Neon faz scale-to-zero e volta sozinho na próxima conexão. O Hobby da Vercel é apenas para uso pessoal/não-comercial — para uma loja, use Vercel Pro. Fontes: [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Render Free](https://render.com/docs/free), [Neon Free](https://neon.com/docs/introduction/plans).
 
 ---
 
-## 1. Railway: banco de dados
+## 1. Neon — banco de dados
 
-1. Em [railway.com](https://railway.com), crie um projeto (ex.: `sistema-gerenciamento`).
-2. **+ New → Database → PostgreSQL**. O serviço vira `Postgres` (se renomear, ajuste a referência no passo 3).
-3. Na aba **Variables** do Postgres você verá `DATABASE_URL` (conexão **interna**, usada pelo backend dentro da Railway) e `DATABASE_PUBLIC_URL` (conexão externa).
-   - Use `DATABASE_PUBLIC_URL` apenas para psql/DBeaver/pgAdmin na sua máquina. Para habilitá-la: **Settings → Networking → Add Public Access**. Ao conectar de fora, use `sslmode=require`.
-   - Nunca coloque a URL do banco no frontend.
+1. Crie conta em [neon.com](https://neon.com) (login com GitHub funciona; **cartão não é exigido**).
+2. **New Project**:
+   - Nome: `sistema-gerenciamento`
+   - Region: **`aws-sa-east-1` (São Paulo)**
+   - Postgres: deixe a versão padrão.
+3. No painel do projeto, abra **Connection Details** e copie **duas** strings:
+   - **Pooled connection** → hostname com `-pooler`. É a que o backend usa.
+   - **Direct connection** → hostname sem `-pooler`. É a usada nas migrations e backups.
+4. As strings já vêm com `?sslmode=require`. Se quiser, inclua também `&channel_binding=require` (o `pg` 8 ignora esse parâmetro, mas não atrapalha; o TLS é negociado por `sslmode`).
+   - Exemplo pooled: `postgresql://USUARIO:SENHA@ep-xxxx-pooler.aws-sa-east-1.neon.tech/neondb?sslmode=require`
+   - Exemplo direta: `postgresql://USUARIO:SENHA@ep-xxxx.aws-sa-east-1.neon.tech/neondb?sslmode=require`
+5. Anote as duas URLs em local seguro. **Não coloque no frontend nem commite.**
 
-## 2. Railway: backend
+Limites do free: 1 GB por projeto, 100 CU-horas/mês, até ~8 GB de RAM, pooler com 10.000 conexões. Se estourar CU-h ou 5 GB de egress, o compute é suspenso até o próximo ciclo, mas os dados não são apagados.
 
-1. **+ New → GitHub Repo** → selecione o repositório do projeto.
-2. No serviço criado: **Settings → Root Directory = `backend`**. A Railway detecta Node pelo `package.json` (`npm install` + `npm start`).
-3. **Settings → Networking → Public Networking → Generate Domain**. Anote o domínio, por exemplo `sistema-gerenciamento.up.railway.app`.
-4. Na aba **Variables** do serviço backend, adicione:
+---
+
+## 2. Render — backend
+
+1. Crie conta em [render.com](https://render.com) com GitHub (**cartão não é exigido** para o free).
+2. **New → Web Service** → conecte o repositório do projeto.
+3. Preencha:
+   - **Branch:** `main`
+   - **Root Directory:** `backend`
+   - **Runtime:** Node
+   - **Build Command:** `npm install`
+   - **Start Command:** `npm start`
+   - **Plan:** Free
+   - Região: escolha a disponível mais próxima (a Render não tem São Paulo; Oregon EUA é a escolha comum).
+4. Em **Environment**, adicione:
 
    | Variável | Valor |
    |---|---|
-   | `DATABASE_URL` | `${{ Postgres.DATABASE_URL }}` |
-   | `JWT_SECRET` | `openssl rand -hex 48` |
+   | `DATABASE_URL` | URL **pooled** do Neon (com `sslmode=require`) |
+   | `DATABASE_URL_UNPOOLED` | URL **direta** do Neon (usada por `migrate.js`) |
+   | `JWT_SECRET` | gere com `openssl rand -hex 48` |
    | `COOKIE_SECURE` | `true` |
-   | `CORS_ORIGIN` | `https://SEU-APP.vercel.app` (preencha após o deploy da Vercel) |
+   | `COOKIE_SAMESITE` | `strict` |
    | `NODE_ENV` | `production` |
    | `STORE_TIMEZONE` | `America/Sao_Paulo` |
    | `DB_POOL_MAX` | `5` |
+   | `CORS_ORIGIN` | `https://SEU-APP.vercel.app` (preencha no passo 4) |
 
-   **Não defina `PORT` manualmente**: a Railway injeta a porta. Se você fixar uma porta diferente do *Target Port*, o resultado é 502.
+   **Não defina `PORT`**: a Render injeta a porta e o código já usa `process.env.PORT`.
 
-5. Faça o deploy e teste:
+5. Clique em **Create Web Service**. Quando terminar, teste:
 
    ```bash
-   curl https://SEU-BACKEND.up.railway.app/healthz
+   curl https://SEU-BACKEND.onrender.com/healthz
    # {"ok":true}
    ```
 
-## 3. Migrations e administrador
+   Se estiver dormindo, a primeira chamada demora ~1 minuto. Aguarde e repita.
 
-Com a [Railway CLI](https://docs.railway.com/guides/cli) instalada:
+---
+
+## 3. Migrations e administrador (na sua máquina)
+
+Rode com a **URL direta** do Neon — não use a pooled para DDL (advisory lock e `SET` de sessão não funcionam bem em pooler transaction mode):
 
 ```bash
-railway login
-railway link          # escolha o projeto na raiz do repositório
 cd backend
-railway run --service backend npm run migrate
+DATABASE_URL='postgresql://...direct...?sslmode=require' npm run migrate
 ADMIN_NAME='Seu Nome' ADMIN_EMAIL='voce@exemplo.com' ADMIN_PASSWORD='uma-senha-forte' \
-  railway run --service backend npm run seed:admin
+  DATABASE_URL='postgresql://...direct...?sslmode=require' npm run seed:admin
 ```
 
-O `railway run` injeta as variáveis do serviço, inclusive o `DATABASE_URL` interno — não precisa liberar acesso público ao banco. Depois do seed, remova `ADMIN_PASSWORD` das variáveis.
+Depois do seed, **remova `ADMIN_PASSWORD`** das variáveis da Render (ela só é usada por `seed:admin`).
 
-Se preferir rodar na sua máquina, use `DATABASE_PUBLIC_URL` com `sslmode=require` como `DATABASE_URL` e execute `npm run migrate` / `npm run seed:admin` dentro de `backend/`.
+> Se preferir, crie um `.env` local em `backend/` com a URL direta e rode `npm run migrate` / `npm run seed:admin` normalmente. O `.env` é ignorado pelo Git.
 
-## 4. Vercel: frontend
+---
+
+## 4. Vercel — frontend
 
 1. Faça push do código para o GitHub.
-2. [vercel.com](https://vercel.com) → **Add New → Project** → importe o repositório.
+2. Em [vercel.com](https://vercel.com): **Add New → Project** → importe o repositório.
 3. **Root Directory: deixe na raiz** (não use `frontend`). O `vercel.json` da raiz já define:
    - install: `npm ci --prefix frontend`
    - build: `npm run build --prefix frontend`
    - output: `frontend/dist`
    - `/api/*` → `${BACKEND_URL}/api/*`
    - fallback de SPA para `index.html`
-4. Em **Settings → Environment Variables** (Production), adicione:
+4. **Settings → Environment Variables** (Production):
 
    | Variável | Valor |
    |---|---|
-   | `BACKEND_URL` | `https://SEU-BACKEND.up.railway.app` (sem `/` final e sem `/api`) |
+   | `BACKEND_URL` | `https://SEU-BACKEND.onrender.com` (sem `/` final e sem `/api`) |
 
-   O `BACKEND_URL` é usado no rewrite em tempo de requisição; após alterá-lo, faça um novo deploy.
-5. Deploy. Abra `https://SEU-APP.vercel.app/api/healthz` — deve retornar `{"ok":true}` **via Vercel**, provando que o proxy está funcionando.
-6. Volte à Railway e atualize `CORS_ORIGIN` com a URL final da Vercel (incluindo preview deploys, se quiser). O proxy já resolve o tema, mas manter o valor correto evita confusão.
+5. Deploy. Acesse `https://SEU-APP.vercel.app/api/healthz` — deve retornar `{"ok":true}` **passando pela Vercel**.
+6. Volte à Render e ajuste `CORS_ORIGIN` para a URL final da Vercel, depois faça um novo deploy da Render. (Com o proxy isso não é estritamente necessário, mas mantém a config coerente.)
 
-## 5. Checklist de comunicação
+---
 
-- [ ] `curl https://BACKEND/healthz` → `{"ok":true}` (Railway ok)
-- [ ] `curl https://APP.vercel.app/api/healthz` → `{"ok":true}` (proxy Vercel → Railway ok)
+## 5. Checklist final
+
+- [ ] `curl https://BACKEND.onrender.com/healthz` → `{"ok":true}`
+- [ ] `curl https://APP.vercel.app/api/healthz` → `{"ok":true}` (proxy funcionando)
 - [ ] Login no site da Vercel funciona e o cookie persiste após recarregar
-- [ ] `npm run seed:admin` criou o administrador
-- [ ] Nenhum `.env` foi enviado ao GitHub
+- [ ] Administrador criado pelo `seed:admin`
+- [ ] Nenhum `.env` foi enviado ao GitHub (`git ls-files | grep "\.env$"`)
+
+## Atualizações
+
+`git push` dispara automaticamente o deploy na Vercel e na Render. Quando houver migration nova em `backend/src/database/migrations/`, rode `npm run migrate` (passo 3) **antes** de publicar o código que depende dela.
 
 ## Solução de problemas
 
-- **502 na Vercel ou `Application failed to respond`:** quase sempre é Target Port/URL errada. Confira o domínio da Railway, `BACKEND_URL`, e não defina `PORT` na Railway.
-- **Login funciona mas desloga ao recarregar:** confirme `COOKIE_SECURE=true` e que você está usando o domínio da Vercel (HTTPS). Se passar a chamar a Railway direto pelo navegador, aí será preciso `SameSite=None; Secure` e CORS explícito — com o proxy isso não é necessário.
-- **Erro de CORS:** não deveria acontecer com o proxy. Se aparecer, verifique se a requisição está indo para `/api/...` na Vercel (não direto para a Railway).
-- **Banco não conecta:** `DATABASE_URL` interna só funciona entre serviços do mesmo projeto Railway. Ferramentas externas devem usar `DATABASE_PUBLIC_URL` com `sslmode=require`.
-- **Primeira requisição lenta:** normal no plano Free da Railway (serviço dorme). Se isso atrapalhar, suba para Railway Hobby.
+- **502 / `Application failed to respond` na Vercel:** confira `BACKEND_URL`, o domínio `.onrender.com` e os logs da Render. Se o serviço estava dormindo, aguarde o boot e tente de novo.
+- **Erro de conexão com o banco:** o app usa a URL **pooled**; migrations usam a **direta**. Ambas precisam de SSL (`sslmode=require`). `DB_POOL_MAX=5` é seguro no pooler do Neon.
+- **Login desloga ao recarregar:** confirme `COOKIE_SECURE=true` e use o domínio da Vercel. Se chamar a Render direto pelo navegador, aí seria preciso `COOKIE_SAMESITE=none` e CORS explícito.
+- **Erro de CORS:** não deve acontecer com o proxy. Verifique se o frontend está chamando `/api/...` na Vercel.
+- **Primeira requisição lenta:** normal (Render acorda + Neon retoma do scale-to-zero). Se quiser evitar, configure um monitor externo fazendo GET em `/healthz` a cada 10 minutos — cuidado: isso mantém a Render ligada quase o mês inteiro e consome ~720 das 750 horas gratuitas.
+- **Migrations falham com erro de pooler:** use a URL **direta** do Neon, nunca a `-pooler`.
 
-## Alternativa sem proxy (frontend chama a Railway direto)
+## Alternativa Railway (se quiser voltar)
 
-Se você não quiser o rewrite, configure no frontend `VITE_API_URL=https://BACKEND/api` (em `frontend/.env.example`) e no backend `CORS_ORIGIN` com a origem exata da Vercel, `COOKIE_SECURE=true` e `COOKIE_SAMESITE=none`. Essa opção exige mais cuidado com CORS e cookies; o proxy descrito acima é a recomendação padrão deste projeto.
+O único valor que muda na Vercel é `BACKEND_URL=https://SEU-BACKEND.up.railway.app`. No backend da Railway use `DATABASE_URL=${{ Postgres.DATABASE_URL }}`, `DATABASE_PUBLIC_URL` apenas para ferramentas externas, e as demais variáveis iguais às do passo 2. O `vercel.json` e o código não precisam ser alterados.
