@@ -316,3 +316,16 @@ table.sub th { background: var(--table-head); }
 .pager-nav { display: flex; align-items: center; gap: .5rem; }
 .pager-nav button { min-height: 0; padding: .35rem .55rem; display: inline-flex; background: var(--surface); color: var(--action-text); }
 .page-now { background: var(--action); color: var(--on-action); border-radius: 10px; padding: .25rem .75rem; font-weight: 700; }
+
+/* produtos: indicador de estoque, margem e filtro por estoque */
+.stock-chip { display: inline-flex; align-items: center; gap: .4rem; padding: .15rem .75rem .15rem .6rem; border-radius: 99px; font-size: .85rem; font-weight: 700; white-space: nowrap; }
+.stock-chip::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.stock-chip.ok { background: var(--b-ok-bg); color: var(--b-ok-fg); }
+.stock-chip.low { background: var(--b-draft-bg); color: var(--b-draft-fg); }
+.stock-chip.out { background: var(--b-bad-bg); color: var(--b-bad-fg); }
+.margin { color: var(--good); font-weight: 700; }
+.margin.neg { color: var(--bad); }
+.wide-seg { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; margin-bottom: 1.25rem; }
+.wide-seg .count { margin-left: .35rem; padding: 0 .5rem; border-radius: 99px; background: var(--surface); color: var(--ink); font-size: .8rem; }
+.wide-seg button[aria-pressed=true] .count { background: rgb(255 255 255 / 22%); color: var(--on-action); }
+.desc.nowrap { flex-wrap: nowrap; } .desc.nowrap > span:first-child { flex: none; }

@@ -1,54 +1,114 @@
-# Publicar na Vercel
+# Publicar: frontend na Vercel + backend e PostgreSQL na Railway
 
-O sistema roda em um único projeto da Vercel: as telas (frontend) ficam na rede de distribuição da Vercel e a API (backend) roda como função em `/api`. O banco de dados PostgreSQL fica fora da Vercel, em um serviço próprio.
+Arquitetura recomendada:
+
+```
+Navegador  ──▶  Vercel (frontend estático, HTTPS)
+                    │  /api/*  (rewrite transparente)
+                    ▼
+              Railway (Express, HTTPS)
+                    │  DATABASE_URL (rede privada)
+                    ▼
+              Railway PostgreSQL
+```
+
+O navegador fala **somente** com a Vercel. O `vercel.json` redireciona `/api/*` para a Railway. Por isso não há CORS entre domínios diferentes e o cookie de sessão continua sendo "same-site" — não é preciso `SameSite=None`.
 
 ## Antes de começar
 
-- **Plano:** a Vercel restringe o plano gratuito (Hobby) a uso pessoal e não comercial. Um sistema usado por uma loja precisa do plano **Pro**.
-- **Banco:** use o Neon pela loja de integrações da Vercel (Storage → Neon). Escolha a região de São Paulo, se estiver disponível, para ficar perto da função e dos usuários.
-- **Código no GitHub:** o `.gitignore` já exclui `.env` e `node_modules`. Confira com `git ls-files | grep "\.env$"` que nada com senha foi enviado.
+- Código no GitHub. Confira: `git ls-files | grep "\.env$"` não deve mostrar nada.
+- `JWT_SECRET` forte: `openssl rand -hex 48`.
+- **Planos:** o Hobby da Vercel é apenas para uso pessoal/não-comercial (os [Termos](https://vercel.com/legal/terms) proíbem uso comercial). Para uma loja de verdade, use Vercel Pro. A Railway tem um plano **Free permanente** com $5 de crédito por mês; os serviços **dormem** após alguns minutos sem tráfego e o banco tem volume de 0,5 GB. Para serviço sempre ligado, backup e HA, use Railway Hobby ($5/mês). Fontes: [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Railway Free](https://docs.railway.com/pricing/free-plan), [Railway Postgres](https://docs.railway.com/databases/postgresql).
 
-## Passo a passo
+---
 
-1. **Crie o banco.** No painel da Vercel, abra o projeto (ou crie um), vá em *Storage*, adicione o Neon e conecte ao projeto. A integração cria duas variáveis: `DATABASE_URL`, com pooler, usada pelo sistema, e `DATABASE_URL_UNPOOLED`, direta, usada nas migrations e nos backups.
+## 1. Railway: banco de dados
 
-2. **Crie as tabelas e o administrador**, no seu computador, usando as duas conexões do banco novo (copie os valores em *Storage* ou com `vercel env pull`):
-   ```bash
-   cd backend
-   export DATABASE_URL='...'            # com pooler
-   export DATABASE_URL_UNPOOLED='...'   # direta
-   export JWT_SECRET='qualquer-texto-com-32-ou-mais-caracteres'   # só para este comando
-   npm run migrate
-   ADMIN_NAME='Seu Nome' ADMIN_EMAIL='voce@exemplo.com' ADMIN_PASSWORD='uma-senha-forte' npm run seed:admin
-   ```
+1. Em [railway.com](https://railway.com), crie um projeto (ex.: `sistema-gerenciamento`).
+2. **+ New → Database → PostgreSQL**. O serviço vira `Postgres` (se renomear, ajuste a referência no passo 3).
+3. Na aba **Variables** do Postgres você verá `DATABASE_URL` (conexão **interna**, usada pelo backend dentro da Railway) e `DATABASE_PUBLIC_URL` (conexão externa).
+   - Use `DATABASE_PUBLIC_URL` apenas para psql/DBeaver/pgAdmin na sua máquina. Para habilitá-la: **Settings → Networking → Add Public Access**. Ao conectar de fora, use `sslmode=require`.
+   - Nunca coloque a URL do banco no frontend.
 
-3. **Suba o projeto para o GitHub.**
+## 2. Railway: backend
 
-4. **Importe na Vercel:** *Add New → Project*, escolha o repositório e deixe o **Root Directory na raiz** (não use `backend` nem `frontend`). O `vercel.json` já traz os comandos de instalação, de build e a pasta de saída.
-
-5. **Variáveis de ambiente** (*Settings → Environment Variables*, ambiente Production):
+1. **+ New → GitHub Repo** → selecione o repositório do projeto.
+2. No serviço criado: **Settings → Root Directory = `backend`**. A Railway detecta Node pelo `package.json` (`npm install` + `npm start`).
+3. **Settings → Networking → Public Networking → Generate Domain**. Anote o domínio, por exemplo `sistema-gerenciamento.up.railway.app`.
+4. Na aba **Variables** do serviço backend, adicione:
 
    | Variável | Valor |
    |---|---|
-   | `DATABASE_URL` | já vem da integração (com pooler) |
-   | `JWT_SECRET` | um texto aleatório: `openssl rand -hex 48` |
+   | `DATABASE_URL` | `${{ Postgres.DATABASE_URL }}` |
+   | `JWT_SECRET` | `openssl rand -hex 48` |
    | `COOKIE_SECURE` | `true` |
+   | `CORS_ORIGIN` | `https://SEU-APP.vercel.app` (preencha após o deploy da Vercel) |
+   | `NODE_ENV` | `production` |
    | `STORE_TIMEZONE` | `America/Sao_Paulo` |
+   | `DB_POOL_MAX` | `5` |
 
-6. **Faça o deploy** e abra o endereço do projeto. Entre com o administrador criado no passo 2 e confira Painel, Gastos e Contas.
+   **Não defina `PORT` manualmente**: a Railway injeta a porta. Se você fixar uma porta diferente do *Target Port*, o resultado é 502.
 
-## Atualizações
+5. Faça o deploy e teste:
 
-- `git push` publica uma versão nova automaticamente.
-- **Migrations em primeiro lugar:** quando uma versão trouxer arquivos novos em `backend/src/database/migrations`, rode `npm run migrate` (como no passo 2) **antes** de publicar o código que depende delas. O banco antigo continua funcionando com o código antigo enquanto isso.
+   ```bash
+   curl https://SEU-BACKEND.up.railway.app/healthz
+   # {"ok":true}
+   ```
 
-## Backup
+## 3. Migrations e administrador
 
-- O Neon guarda o histórico do banco e permite voltar a um ponto anterior. Veja o prazo disponível no seu plano.
-- Para ter uma cópia sua, use `./scripts/backup.sh` no computador, com `DATABASE_URL_UNPOOLED` definida. Guarde o arquivo fora do computador.
+Com a [Railway CLI](https://docs.railway.com/guides/cli) instalada:
 
-## Limitações de rodar sem servidor fixo
+```bash
+railway login
+railway link          # escolha o projeto na raiz do repositório
+cd backend
+railway run --service backend npm run migrate
+ADMIN_NAME='Seu Nome' ADMIN_EMAIL='voce@exemplo.com' ADMIN_PASSWORD='uma-senha-forte' \
+  railway run --service backend npm run seed:admin
+```
 
-- **Limite de tentativas de login:** ele é contado na memória de cada instância da função, então vale menos que no servidor próprio. Use senhas fortes e, se o seu plano tiver, uma regra de limite de requisições no firewall da Vercel para `/api/auth/login`.
-- **Primeiro acesso depois de um tempo parado** pode demorar um pouco mais, porque a função precisa iniciar.
-- **O tema e as demais configurações** ficam no navegador de cada pessoa.
+O `railway run` injeta as variáveis do serviço, inclusive o `DATABASE_URL` interno — não precisa liberar acesso público ao banco. Depois do seed, remova `ADMIN_PASSWORD` das variáveis.
+
+Se preferir rodar na sua máquina, use `DATABASE_PUBLIC_URL` com `sslmode=require` como `DATABASE_URL` e execute `npm run migrate` / `npm run seed:admin` dentro de `backend/`.
+
+## 4. Vercel: frontend
+
+1. Faça push do código para o GitHub.
+2. [vercel.com](https://vercel.com) → **Add New → Project** → importe o repositório.
+3. **Root Directory: deixe na raiz** (não use `frontend`). O `vercel.json` da raiz já define:
+   - install: `npm ci --prefix frontend`
+   - build: `npm run build --prefix frontend`
+   - output: `frontend/dist`
+   - `/api/*` → `${BACKEND_URL}/api/*`
+   - fallback de SPA para `index.html`
+4. Em **Settings → Environment Variables** (Production), adicione:
+
+   | Variável | Valor |
+   |---|---|
+   | `BACKEND_URL` | `https://SEU-BACKEND.up.railway.app` (sem `/` final e sem `/api`) |
+
+   O `BACKEND_URL` é usado no rewrite em tempo de requisição; após alterá-lo, faça um novo deploy.
+5. Deploy. Abra `https://SEU-APP.vercel.app/api/healthz` — deve retornar `{"ok":true}` **via Vercel**, provando que o proxy está funcionando.
+6. Volte à Railway e atualize `CORS_ORIGIN` com a URL final da Vercel (incluindo preview deploys, se quiser). O proxy já resolve o tema, mas manter o valor correto evita confusão.
+
+## 5. Checklist de comunicação
+
+- [ ] `curl https://BACKEND/healthz` → `{"ok":true}` (Railway ok)
+- [ ] `curl https://APP.vercel.app/api/healthz` → `{"ok":true}` (proxy Vercel → Railway ok)
+- [ ] Login no site da Vercel funciona e o cookie persiste após recarregar
+- [ ] `npm run seed:admin` criou o administrador
+- [ ] Nenhum `.env` foi enviado ao GitHub
+
+## Solução de problemas
+
+- **502 na Vercel ou `Application failed to respond`:** quase sempre é Target Port/URL errada. Confira o domínio da Railway, `BACKEND_URL`, e não defina `PORT` na Railway.
+- **Login funciona mas desloga ao recarregar:** confirme `COOKIE_SECURE=true` e que você está usando o domínio da Vercel (HTTPS). Se passar a chamar a Railway direto pelo navegador, aí será preciso `SameSite=None; Secure` e CORS explícito — com o proxy isso não é necessário.
+- **Erro de CORS:** não deveria acontecer com o proxy. Se aparecer, verifique se a requisição está indo para `/api/...` na Vercel (não direto para a Railway).
+- **Banco não conecta:** `DATABASE_URL` interna só funciona entre serviços do mesmo projeto Railway. Ferramentas externas devem usar `DATABASE_PUBLIC_URL` com `sslmode=require`.
+- **Primeira requisição lenta:** normal no plano Free da Railway (serviço dorme). Se isso atrapalhar, suba para Railway Hobby.
+
+## Alternativa sem proxy (frontend chama a Railway direto)
+
+Se você não quiser o rewrite, configure no frontend `VITE_API_URL=https://BACKEND/api` (em `frontend/.env.example`) e no backend `CORS_ORIGIN` com a origem exata da Vercel, `COOKIE_SECURE=true` e `COOKIE_SAMESITE=none`. Essa opção exige mais cuidado com CORS e cookies; o proxy descrito acima é a recomendação padrão deste projeto.

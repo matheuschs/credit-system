@@ -28,6 +28,7 @@ const api = Router()
 export const app = express();
 app.set('trust proxy', 1);
 app.use(helmet(), corsMiddleware, express.json({ limit: '100kb' }), api, Router().use('/api', api));
+app.get('/healthz', (_req, res) => res.json({ ok: true }));
 // em produção a própria API entrega as telas já compiladas (frontend/dist)
 if (env.NODE_ENV === 'production') app.use(express.static(fileURLToPath(new URL('../../frontend/dist/', import.meta.url))));
 app.use(errorMiddleware);

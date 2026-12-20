@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard/Dashboard.jsx';
 import Sales from './pages/Sales/Sales.jsx';
 import Credit from './pages/Credit/Credit.jsx';
 import Records from './pages/Records/Records.jsx';
+import Products from './pages/Products/Products.jsx';
 import Purchases from './pages/Purchases/Purchases.jsx';
 import Cash from './pages/Cash/Cash.jsx';
 import Accounts from './pages/Accounts/Accounts.jsx';
@@ -52,7 +53,7 @@ export default function App() {
   const current = tab ?? (admin ? 'dashboard' : 'sales');
   const pages = {
     dashboard: <Dashboard onNavigate={setTab} />, sales: <Sales me={user} />, credit: <Credit me={user} />, purchases: <Purchases />,
-    customers: <Records kind="customers" me={user} />, products: <Records kind="products" me={user} />, suppliers: <Records kind="suppliers" me={user} />,
+    customers: <Records kind="customers" me={user} />, products: <Products me={user} />, suppliers: <Records kind="suppliers" me={user} />,
     cash: <Cash />, accounts: <Accounts />, expenses: <Expenses />, users: <Users me={user} />, account: <Account onChanged={leave} />,
   };
 

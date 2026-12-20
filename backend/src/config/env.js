@@ -1,5 +1,14 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+
+// Na Vercel as variáveis vêm da plataforma; arquivos .env só são usados localmente.
+// `vercel env pull` gera .env.local na raiz: carregamos ele primeiro para ter
+// prioridade sobre backend/.env (o dotenv não sobrescreve variáveis já definidas).
+if (!process.env.VERCEL) {
+  dotenv.config({ path: fileURLToPath(new URL('../../../.env.local', import.meta.url)) });
+  dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
+}
 
 export const env = z.object({
   DATABASE_URL: z.string().min(1),
@@ -9,6 +18,8 @@ export const env = z.object({
   JWT_SECRET: z.string().min(32, 'use ao menos 32 caracteres'),
   STORE_TIMEZONE: z.string().default('America/Sao_Paulo'),
   COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // use 'none' apenas se o navegador chamar a API em outro domínio (com proxy, mantém 'strict')
+  COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('strict'),
   PORT: z.coerce.number().default(3001),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),

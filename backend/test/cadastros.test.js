@@ -45,6 +45,15 @@ test('cadastros, permissões e estoque', async () => {
   const [seen] = await (await call(`/products?q=${stamp}`, operator)).json();
   assert.equal(seen.cost_price, undefined);
 
+  // tela de produtos: lista com filtros e resumo; o custo só aparece para o empresário
+  const asAdmin = await (await call(`/products/list?q=${stamp}&stock=low`, admin)).json();
+  assert.deepEqual([asAdmin.count, asAdmin.rows[0].cost_price], [1, '10.50']);
+  const asOperator = await (await call(`/products/list?q=${stamp}`, operator)).json();
+  assert.equal(asOperator.rows[0].cost_price, undefined);
+  assert.equal((await (await call(`/products/list?q=${stamp}&stock=out`, admin)).json()).count, 0);
+  assert.equal(typeof (await (await call('/products/summary', admin)).json()).cost_value, 'string');
+  assert.equal((await (await call('/products/summary', operator)).json()).cost_value, undefined);
+
   // duas baixas simultâneas de 2 sobre 3 peças: só uma pode passar
   const body = { product_id: productId, quantity_delta: -2, reason: 'teste' };
   const results = await Promise.all([call('/stock/adjustments', admin, body), call('/stock/adjustments', admin, body)]);

@@ -2,7 +2,7 @@ import { env } from '../../config/env.js';
 import { COOKIE } from '../../middlewares/auth.middleware.js';
 import * as service from './auth.service.js';
 
-const cookie = { httpOnly: true, sameSite: 'strict', secure: env.COOKIE_SECURE };
+const cookie = { httpOnly: true, sameSite: env.COOKIE_SAMESITE, secure: env.COOKIE_SECURE };
 
 export async function login(req, res) {
   const { token, user } = await service.login(req.body);

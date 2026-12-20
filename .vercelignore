@@ -1,6 +1,7 @@
 backups
 scripts
 backend/test
+api
 **/.env
 **/.env.*
 !**/.env.example

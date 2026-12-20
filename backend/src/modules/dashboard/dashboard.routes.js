@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { pool } from '../../config/database.js';
 import { env } from '../../config/env.js';
 import { authenticate, requireRole } from '../../middlewares/auth.middleware.js';
+import { LOW_STOCK } from '../../utils/stock.js';
 import { scoresOf } from '../credit/credit.service.js';
 
 const day = z.string().date('Data inválida');
 const period = z.object({ from: day, to: day }).refine((p) => p.from <= p.to, 'A data inicial é posterior à final');
-export const LOW_STOCK = 3;
 
 // $1 = fuso da loja, $2 e $3 = período
 const between = (column) => `(${column} AT TIME ZONE $1)::date BETWEEN $2::date AND $3::date`;
