@@ -348,9 +348,6 @@ table.sub th { background: var(--table-head); }
   .filters label, .period label { min-width: 0; flex: 1 1 100%; }
   .filters .search { flex-basis: 100%; }
 
-  /* força o mobile mesmo se as container queries do painel não aplicarem */
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-grid, .side { grid-template-columns: 1fr; }
   .people, .dash-bottom, .stats { grid-template-columns: 1fr; }
   .pair { grid-template-columns: 1fr; }
   .desc.nowrap, .worst li { flex-wrap: wrap; }
@@ -376,7 +373,6 @@ table.sub th { background: var(--table-head); }
   .head-actions, .hero-head .head-actions { width: 100%; }
   .head-actions button { flex: 1 1 auto; }
 
-  .kpis { grid-template-columns: 1fr; }
   .kpis .dash-value { font-size: 1.15rem; white-space: normal; }
   .card, .panel, .summary { padding: 1rem; }
   form { padding: 1rem; gap: .8rem; }
