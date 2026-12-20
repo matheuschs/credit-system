@@ -256,8 +256,9 @@ form.paper.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(
 .login button { width: 100%; justify-self: stretch; }
 
 @media (max-width: 52rem) {
-  .app { grid-template-columns: 1fr; }
-  aside { position: static; height: auto; padding: .6rem; }
+  /* sem isso o aside estica para preencher os 100vh do .app e empurra o conteúdo para baixo */
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-content: start; }
+  aside { position: static; height: auto; align-self: start; overflow: visible; padding: .6rem; }
   .brand { padding-bottom: .5rem; }
   nav { display: flex; gap: 1rem; overflow-x: auto; padding-bottom: .3rem; }
   .group { grid-auto-flow: column; margin: 0; align-items: center; }
