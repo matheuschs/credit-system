@@ -9,6 +9,7 @@ import { id, money, required } from '../../utils/fields.js';
 import { idempotent } from '../../utils/idempotency.js';
 import { location } from '../cash/cash.routes.js';
 
+const PAGE = 10;
 const classification = z.enum(['PERSONAL', 'BUSINESS']);
 const expense = z.object({
   description: required(190), classification, category_id: id, payment_method_id: id, money_location: location,
@@ -57,16 +58,43 @@ export const expensesRoutes = Router()
     res.status(201).json(await insert(pool, 'expense_categories', { ...data, kind: 'EXPENSE' }));
   })
   .get('/', async (req, res) => {
-    const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mês inválido').parse(req.query.month);
-    const where = "date_trunc('month', e.paid_at AT TIME ZONE $1) = $2::date";
-    const values = [env.STORE_TIMEZONE, `${month}-01`];
-    const rows = await pool.query(
-      `SELECT e.id, e.description, e.classification, c.name AS category, e.amount, e.paid_at, e.status
-       FROM expenses e JOIN expense_categories c ON c.id = e.category_id WHERE ${where} ORDER BY e.id DESC`, values);
-    // o total considera o mês inteiro e ignora os estornados
-    const totals = await pool.query(
-      `SELECT e.classification, sum(e.amount)::numeric(14,2) AS total FROM expenses e WHERE ${where} AND e.status = 'VALID' GROUP BY 1`, values);
-    res.json({ rows: rows.rows, totals: totals.rows });
+    const f = z.object({
+      from: z.string().date('Data inicial inválida'), to: z.string().date('Data final inválida'),
+      classification: classification.optional(), category_id: id.optional(), q: z.string().trim().max(100).optional(),
+      page: z.coerce.number().int().min(1).default(1),
+    }).refine((v) => v.from <= v.to, 'A data inicial é posterior à final').parse(req.query);
+    const where = (params, from, to) => {
+      params.push(env.STORE_TIMEZONE, from, to);
+      const w = ['(e.paid_at AT TIME ZONE $1)::date BETWEEN $2::date AND $3::date'];
+      const add = (sql, value) => { params.push(value); w.push(sql.replace('?', `$${params.length}`)); };
+      if (f.classification) add('e.classification = ?', f.classification);
+      if (f.category_id) add('e.category_id = ?', f.category_id);
+      if (f.q) add("e.description ILIKE ?", `%${f.q.replace(/[\\%_]/g, '\\$&')}%`);
+      return w.join(' AND ');
+    };
+    const day = (s) => Date.parse(`${s}T00:00:00Z`);
+    const length = (day(f.to) - day(f.from)) / 86400000 + 1;
+    const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+    const months = (Number(f.to.slice(0, 4)) * 12 + Number(f.to.slice(5, 7))) - (Number(f.from.slice(0, 4)) * 12 + Number(f.from.slice(5, 7))) + 1;
+
+    const params = [];
+    const w = where(params, f.from, f.to);
+    const list = await pool.query(
+      `SELECT e.id, e.description, e.classification, c.name AS category, e.amount, e.paid_at, e.status, count(*) OVER ()::int AS total_rows
+       FROM expenses e JOIN expense_categories c ON c.id = e.category_id WHERE ${w}
+       ORDER BY e.paid_at DESC, e.id DESC LIMIT ${PAGE} OFFSET ${(f.page - 1) * PAGE}`, params);
+    const sum = await pool.query(`SELECT coalesce(sum(e.amount), 0)::numeric(14,2) AS total, count(*)::int AS n FROM expenses e WHERE ${w} AND e.status = 'VALID'`, params);
+    const top = await pool.query(
+      `SELECT e.amount, e.description, c.name AS category FROM expenses e JOIN expense_categories c ON c.id = e.category_id
+       WHERE ${w} AND e.status = 'VALID' ORDER BY e.amount DESC LIMIT 1`, params);
+    const before = [];
+    const prev = await pool.query(
+      `SELECT coalesce(sum(e.amount), 0)::numeric(14,2) AS total FROM expenses e WHERE ${where(before, iso(day(f.from) - length * 86400000), iso(day(f.from) - 86400000))} AND e.status = 'VALID'`, before);
+    const total = Number(sum.rows[0].total);
+    res.json({
+      rows: list.rows, count: list.rows[0]?.total_rows ?? 0, page_size: PAGE,
+      summary: { total: sum.rows[0].total, count: sum.rows[0].n, average_month: (total / months).toFixed(2), biggest: top.rows[0] ?? null, previous_total: prev.rows[0].total },
+    });
   })
   .post('/', idempotent(create))
   .post('/:id/reverse', idempotent(reverse));

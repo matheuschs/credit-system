@@ -6,5 +6,5 @@ cd "$(dirname "$0")/.."
 set -a; . backend/.env; set +a
 read -r -p "Isto apaga os dados atuais e volta ao backup. Digite SIM para continuar: " answer
 [ "$answer" = "SIM" ] || { echo "Cancelado."; exit 1; }
-pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" "$1"
+pg_restore --clean --if-exists --no-owner --dbname="${DATABASE_URL_UNPOOLED:-$DATABASE_URL}" "$1"
 echo "Backup restaurado."

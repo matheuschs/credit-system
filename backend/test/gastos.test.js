@@ -48,12 +48,13 @@ test('gastos: saída no caixa, repetição, cartão de crédito e estorno', asyn
   const credit = methods.find((m) => m.code === 'CREDIT_CARD');
   assert.equal((await call('/expenses', { ...body, payment_method_id: credit.id })).status, 422);
   assert.equal((await call('/expenses', { ...body, classification: 'BUSINESS' })).status, 422);
-  assert.equal((await get(`/expenses?month=${month}`)).totals[0].total, '25.50');
+  const range = `from=${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })}&to=${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })}`;
+  assert.equal((await get(`/expenses?${range}`)).summary.total, '25.50');
 
   assert.equal((await call(`/expenses/${created.id}/reverse`, { reason: 'erro' })).status, 201);
   assert.equal((await call(`/expenses/${created.id}/reverse`, { reason: 'erro' })).status, 422);
   assert.equal(await cash(), '0.00');
-  assert.equal((await get(`/expenses?month=${month}`)).totals.length, 0);
+  assert.equal((await get(`/expenses?${range}`)).summary.total, '0.00');
 
   const gasoline = categories.find((c) => c.name === 'Gasolina' && c.classification === 'BUSINESS');
   await call('/expenses', { ...body, description: 'Abastecimento', classification: 'BUSINESS', category_id: gasoline.id, amount: '40' });

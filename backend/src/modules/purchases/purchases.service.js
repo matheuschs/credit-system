@@ -43,16 +43,18 @@ export async function confirm(db, id, payment, userId) {
 
   // a sobra dos centavos vai para a última parcela
   const { rows: accounts } = await db.query(
-    `INSERT INTO accounts_payable (description, supplier_id, purchase_id, classification, category_id, amount, due_date, user_id)
+    `INSERT INTO accounts_payable (description, supplier_id, purchase_id, classification, category_id, amount, due_date, user_id, installment_number, installment_total)
      SELECT 'Compra nº ' || $1::bigint::text || CASE WHEN $2 > 1 THEN ' (' || n || '/' || $2 || ')' ELSE '' END,
        $3, $1::bigint, c.classification, c.id,
        (($4::int / $2) + CASE WHEN n = $2 THEN $4::int % $2 ELSE 0 END) / 100.0,
-       (coalesce($5::date, (now() AT TIME ZONE $6)::date) + make_interval(months => n - 1))::date, $7
+       (coalesce($5::date, (now() AT TIME ZONE $6)::date) + make_interval(months => n - 1))::date, $7,
+       CASE WHEN $2::int > 1 THEN n END, CASE WHEN $2::int > 1 THEN $2::smallint END
      FROM generate_series(1, $2::int) n, expense_categories c
      WHERE c.classification = 'BUSINESS' AND c.name = 'Mercadorias'
      RETURNING id, amount`,
     [id, count, purchase.supplier_id, cents, payment.due_date ?? null, env.STORE_TIMEZONE, userId],
   );
+  if (accounts.length > 1) await db.query('UPDATE accounts_payable SET series_id = $1 WHERE id = ANY($2)', [Math.min(...accounts.map((a) => Number(a.id))), accounts.map((a) => a.id)]);
   if (payment.mode === 'CASH') {
     await payAccount(db, { accountId: accounts[0].id, amount: accounts[0].amount, methodId: payment.payment_method_id, moneyLocation: payment.money_location, userId });
   }

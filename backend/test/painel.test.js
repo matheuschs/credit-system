@@ -48,7 +48,7 @@ test('painel: faturamento, recebido, gastos sem duplicar e estoque baixo', async
   const { categories } = await get('/accounts/options');
   const category = categories.find((c) => c.classification === 'BUSINESS' && c.name === 'Energia');
   await call('/accounts', { description: 'Luz', classification: 'BUSINESS', category_id: category.id, amount: '30', due_date: '2020-01-01' });
-  const [account] = await get('/accounts');
+  const [account] = (await get('/accounts')).rows;
   await call(`/accounts/${account.id}/payments`, { amount: '20', payment_method_id: methods[0].id, money_location: 'DRAWER' });
 
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });

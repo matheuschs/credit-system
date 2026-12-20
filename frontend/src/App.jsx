@@ -59,7 +59,7 @@ export default function App() {
   return (
     <div className="app">
       <aside>
-        <div className="brand">Gestão da loja</div>
+        <div className="brand">Gestão financeira</div>
         <nav aria-label="Menu principal">
           {MENU.map(([group, items]) => {
             const visible = items.filter(([, , , adminOnly]) => admin || !adminOnly);

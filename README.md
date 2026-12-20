@@ -34,6 +34,10 @@ O backend entrega as telas e a API em `http://localhost:3001`. Outros aparelhos 
 Se o acesso for por HTTPS (recomendado fora da rede da loja), coloque `COOKIE_SECURE=true` no `.env`. Em HTTP simples, deixe `false`.
 Para manter ligado após reiniciar, use um serviço systemd ou o `pm2`.
 
+## Publicar na internet
+
+O passo a passo para a Vercel está em [DEPLOY.md](DEPLOY.md).
+
 ## Backup e restauração
 
 ```

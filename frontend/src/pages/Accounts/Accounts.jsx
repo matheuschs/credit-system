@@ -1,71 +1,200 @@
-import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, FileText, Plus, Search, Wallet } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useSend } from '../../hooks/useSend.js';
 import Modal from '../../components/Modal.jsx';
-import PageHead from '../../components/PageHead.jsx';
+import PageHero from '../../components/PageHero.jsx';
+import Pager from '../../components/Pager.jsx';
+import Stat from '../../components/Stat.jsx';
 import { Method, Place, brl } from '../../components/MoneyFields.jsx';
+import { iconFor, toneFor } from '../../components/category.js';
+
+const CLASSES = { BUSINESS: 'Loja', PERSONAL: 'Pessoal' };
+const show = (d) => d.split('-').reverse().join('/');
+const situation = (balance, overdue) => (Number(balance) === 0 ? ['confirmed', 'Paga'] : overdue ? ['cancelled', 'Atrasada'] : ['', 'A vencer']);
+
+function Status({ balance, overdue }) {
+  const [cls, label] = situation(balance, overdue);
+  return <span className={`badge ${cls}`}>{label}</span>;
+}
 
 export default function Accounts() {
   const [options, setOptions] = useState({ categories: [], methods: [], suppliers: [] });
-  const [rows, setRows] = useState([]);
+  const [data, setData] = useState({ rows: [], count: 0, page_size: 10 });
+  const [summary, setSummary] = useState(null);
   const [filter, setFilter] = useState('open');
-  const [open, setOpen] = useState(null);
-  const [creating, setCreating] = useState(false);
+  const [category, setCategory] = useState('');
+  const [kindFilter, setKindFilter] = useState('');
+  const [search, setSearch] = useState('');
+  const [term, setTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const [expanded, setExpanded] = useState({}); // chave da conta -> parcelas
+  const [open, setOpen] = useState(null); // conta aberta no popup
+  const [detail, setDetail] = useState(null);
   const [payments, setPayments] = useState([]);
+  const [creating, setCreating] = useState(false);
   const [kind, setKind] = useState('BUSINESS');
   const [reason, setReason] = useState('');
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
 
-  const loadOptions = () => api('/accounts/options').then(setOptions);
-  async function load() {
-    setRows(await api(`/accounts?filter=${filter}`));
-    if (open) setPayments(await api(`/accounts/${open.id}/payments`));
+  async function reloadAll() {
+    const params = new URLSearchParams({ filter, page });
+    if (category) params.set('category_id', category);
+    if (kindFilter) params.set('classification', kindFilter);
+    if (term) params.set('q', term);
+    const tasks = [
+      api(`/accounts?${params}`).then(setData),
+      api('/accounts/summary').then(setSummary),
+      api('/accounts/options').then(setOptions),
+      ...Object.keys(expandedRef.current).map((key) => api(`/accounts/series/${key}`).then((rows) => setExpanded((e) => (key in e ? { ...e, [key]: rows } : e)))),
+    ];
+    if (open) tasks.push(api(`/accounts/${open.id}`).then(setDetail), api(`/accounts/${open.id}/payments`).then(setPayments));
+    await Promise.all(tasks);
   }
-  const { submit, send, error, setError, busy } = useSend(async () => { await load(); await loadOptions(); });
+  const { submit, send, error, setError, busy } = useSend(reloadAll);
   const fail = (e) => setError(e.message);
-  useEffect(() => { loadOptions().catch(fail); }, []);
-  useEffect(() => { load().catch(fail); }, [filter, open]);
 
-  const row = open && rows.find((r) => r.id === open.id);
+  useEffect(() => { const t = setTimeout(() => { setTerm(search.trim()); setPage(1); }, 250); return () => clearTimeout(t); }, [search]);
+  useEffect(() => { reloadAll().catch(fail); }, [filter, category, kindFilter, term, page]);
+  useEffect(() => {
+    setDetail(null); setPayments([]); setReason('');
+    if (open) { api(`/accounts/${open.id}`).then(setDetail).catch(fail); api(`/accounts/${open.id}/payments`).then(setPayments).catch(fail); }
+  }, [open?.id]);
+
+  async function toggle(key) {
+    if (key in expanded) { setExpanded(({ [key]: _, ...rest }) => rest); return; }
+    setExpanded((e) => ({ ...e, [key]: [] }));
+    try { const rows = await api(`/accounts/series/${key}`); setExpanded((e) => (key in e ? { ...e, [key]: rows } : e)); } catch (e) { fail(e); }
+  }
+  const clear = () => { setFilter('open'); setCategory(''); setKindFilter(''); setSearch(''); setPage(1); };
+  const change = (setter) => (e) => { setter(e.target.value); setPage(1); };
 
   return (
     <>
-      <PageHead title="Contas"><button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> Nova conta</button></PageHead>
+      <PageHero icon={FileText} tone="blue" title="Contas" subtitle="Água, energia, fatura, financiamento e o que for comprado a prazo. Acompanhe, pague e estorne.">
+        <button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> Nova conta</button>
+      </PageHero>
       {error && <p role="alert">{error}</p>}
-      <label>Mostrar
-        <select value={filter} onChange={(e) => { setFilter(e.target.value); setOpen(null); }}>
-          <option value="open">A pagar</option><option value="paid">Pagas</option>
-        </select>
-      </label>
-      <div className="scroll">
-        <table>
-          <thead><tr><th>Conta</th><th>Vencimento</th><th>Saldo</th><th>Ações</th></tr></thead>
-          <tbody>
-            {rows.map((a) => (
-              <tr key={a.id}>
-                <td>{a.description} ({a.classification === 'PERSONAL' ? 'pessoal' : 'loja'}{a.supplier ? `, ${a.supplier}` : ''})</td>
-                <td>{a.due_date.split('-').reverse().join('/')}{a.is_overdue && <strong> Atrasada</strong>}</td>
-                <td>{brl(a.balance)} de {brl(a.amount)}</td>
-                <td className="actions"><button onClick={() => setOpen(a)}>Abrir</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      {summary && (
+        <div className="stats">
+          <Stat icon={Wallet} tone="teal" label="Total em aberto" value={brl(summary.open)} foot="Tudo que ainda falta pagar" />
+          <Stat icon={AlertTriangle} tone="red" label="Atrasadas" value={brl(summary.overdue)} foot={summary.overdue_count === 1 ? '1 conta ou parcela' : `${summary.overdue_count} contas ou parcelas`} />
+          <Stat icon={CalendarClock} tone="amber" label="Vencem em 30 dias" value={brl(summary.next_30_days)} foot="A partir de hoje" />
+          <Stat icon={CheckCircle2} tone="green" label="Pagas neste mês" value={brl(summary.paid_month)} foot="Já saiu do caixa" />
+        </div>
+      )}
+
+      <div className="filters">
+        <label className="search"><span className="sr">Buscar em contas</span>
+          <Search size={18} aria-hidden="true" /><input type="search" placeholder="Buscar em contas…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <label>Situação
+          <select value={filter} onChange={change(setFilter)}><option value="open">A pagar</option><option value="paid">Pagas</option><option value="all">Todas</option></select>
+        </label>
+        <label>Categoria
+          <select value={category} onChange={change(setCategory)}>
+            <option value="">Todas</option>{options.categories.map((c) => <option key={c.id} value={c.id}>{c.name} ({CLASSES[c.classification]})</option>)}
+          </select>
+        </label>
+        <label>De quem é
+          <select value={kindFilter} onChange={change(setKindFilter)}>
+            <option value="">Todos</option>{Object.entries(CLASSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+        <button type="button" className="clear" onClick={clear}>Limpar filtros</button>
       </div>
-      {!rows.length && <p>Nenhuma conta nesta lista.</p>}
+
+      <section className="table-card">
+        <h2><FileText size={18} aria-hidden="true" /> Suas contas</h2>
+        <div className="scroll flush">
+          <table>
+            <thead><tr><th>Descrição</th><th>Categoria</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th>Ações</th></tr></thead>
+            <tbody>
+              {data.rows.map((a) => {
+                const Icon = iconFor(a.category);
+                const tone = toneFor(a.category);
+                const split = a.parts > 1; // só contas parceladas expandem
+                const isOpen = a.key in expanded;
+                return (
+                  <Fragment key={a.key}>
+                    <tr className={split ? 'expandable' : undefined} onClick={split ? () => toggle(a.key) : undefined}>
+                      <td>
+                        <span className="desc">
+                          <span className={`dash-icon sm ${tone}`}><Icon size={16} aria-hidden="true" /></span>
+                          <span>
+                            <strong>{a.description}</strong>
+                            <small>{CLASSES[a.classification]}{a.supplier ? `, ${a.supplier}` : ''}</small>
+                          </span>
+                          {split && (
+                            <button type="button" className="expander" aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); toggle(a.key); }}>
+                              {isOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                              {a.paid_parts} de {a.parts} pagas
+                            </button>
+                          )}
+                        </span>
+                      </td>
+                      <td><span className={`cat ${tone}`}>{a.category}</span></td>
+                      <td className="num">{brl(a.amount)}</td>
+                      <td>
+                        {show(a.due_date)}
+                        {split && <small className="block">Parcela {a.installment_number} de {a.parts}</small>}
+                      </td>
+                      <td><Status balance={a.balance} overdue={a.is_overdue} /></td>
+                      <td className="actions"><button type="button" onClick={(e) => { e.stopPropagation(); setOpen({ id: a.id, title: a.description }); }}>Abrir</button></td>
+                    </tr>
+                    {split && isOpen && (
+                      <tr className="subrow">
+                        <td colSpan="6">
+                          <table className="sub">
+                            <thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>Saldo</th><th>Situação</th><th>Ações</th></tr></thead>
+                            <tbody>
+                              {expanded[a.key].map((p) => (
+                                <tr key={p.id}>
+                                  <td>{p.number} de {a.parts}</td>
+                                  <td>{show(p.due_date)}</td>
+                                  <td className="num">{brl(p.amount)}</td>
+                                  <td className="num">{brl(p.balance)}</td>
+                                  <td><Status balance={p.balance} overdue={p.is_overdue} /></td>
+                                  <td className="actions"><button type="button" onClick={() => setOpen({ id: p.id, title: `${a.description} (${p.number}/${a.parts})` })}>Abrir</button></td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {!data.rows.length && <div className="empty"><strong>Nenhuma conta nesta lista</strong><span>Ajuste os filtros ou cadastre uma nova conta.</span></div>}
+        {data.count > 0 && <Pager page={page} count={data.count} size={data.page_size} shown={data.rows.length} noun="contas" onPage={setPage} />}
+      </section>
 
       {open && (
-        <Modal title={open.description} onClose={() => setOpen(null)}>
+        <Modal title={open.title} onClose={() => setOpen(null)}>
           {error && <p role="alert">{error}</p>}
-          {row && Number(row.balance) > 0 && (
+          {detail && (
             <>
-              <form key={row.id + row.balance} onSubmit={submit(`/accounts/${open.id}/payments`)}>
-                <label>Valor a pagar<input name="amount" inputMode="decimal" defaultValue={row.balance} required /></label>
-                <Method methods={options.methods} />
-                <Place />
-                <div className="form-actions"><button disabled={busy}>Pagar</button></div>
-              </form>
-              <p><button disabled={busy} onClick={async () => { if (await send(`/accounts/${open.id}/cancel`, {})) setOpen(null); }}>Cancelar esta conta</button></p>
+              <p>
+                Vence em {show(detail.due_date)}. Valor {brl(detail.amount)}, saldo <strong>{brl(detail.balance)}</strong>.
+                {detail.installment_total > 1 && ` Parcela ${detail.installment_number} de ${detail.installment_total}.`}
+              </p>
+              {detail.status === 'ACTIVE' && Number(detail.balance) > 0 && (
+                <>
+                  <form key={detail.id + detail.balance} onSubmit={submit(`/accounts/${open.id}/payments`)}>
+                    <label>Valor a pagar<input name="amount" inputMode="decimal" defaultValue={detail.balance} required /></label>
+                    <Method methods={options.methods} />
+                    <Place />
+                    <div className="form-actions"><button disabled={busy}>Pagar</button></div>
+                  </form>
+                  <p><button type="button" disabled={busy} onClick={async () => { if (await send(`/accounts/${open.id}/cancel`, {})) setOpen(null); }}>Cancelar esta conta</button></p>
+                </>
+              )}
             </>
           )}
           {payments.length > 0 && <label>Motivo (para estornar)<input value={reason} maxLength="150" onChange={(e) => setReason(e.target.value)} /></label>}
@@ -73,7 +202,7 @@ export default function Accounts() {
             {payments.map((p) => (
               <li key={p.id}>
                 {new Date(p.paid_at).toLocaleString('pt-BR')}: {brl(p.amount)}
-                {p.status === 'REVERSED' ? ' (estornado)' : <button disabled={busy || !reason.trim()} onClick={() => send(`/accounts/payments/${p.id}/reverse`, { reason })}>Estornar</button>}
+                {p.status === 'REVERSED' ? ' (estornado)' : <button type="button" disabled={busy || !reason.trim()} onClick={() => send(`/accounts/payments/${p.id}/reverse`, { reason })}>Estornar</button>}
               </li>
             ))}
           </ul>

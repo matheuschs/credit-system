@@ -47,20 +47,22 @@ test('compras: rascunho, confirmação, pagamento e cancelamento', async () => {
   assert.equal((await call(`/purchases/${term.id}/confirm`, plan)).status, 201);
   assert.equal((await call(`/purchases/${term.id}/confirm`, plan)).status, 422);
   assert.equal(await stock(), 4);
-  assert.deepEqual((await get('/accounts')).map((a) => a.amount), ['33.33', '33.33', '33.34']);
+  const { rows: [grouped] } = await get('/accounts');
+  assert.deepEqual([grouped.parts, grouped.description], [3, `Compra nº ${term.id}`]); // 3 parcelas, uma linha só
+  assert.deepEqual((await get(`/accounts/series/${grouped.key}`)).map((a) => a.amount), ['33.33', '33.33', '33.34']);
   assert.equal((await call(`/purchases/${term.id}/cancel`, { reason: 'erro' })).status, 201);
   assert.equal(await stock(), 0);
-  assert.equal((await get('/accounts')).length, 0);
+  assert.equal((await get('/accounts')).rows.length, 0);
 
   const cash = await draft();
   assert.equal((await call(`/purchases/${cash.id}/confirm`, { mode: 'CASH', payment_method_id: methods[0].id, money_location: 'DRAWER' })).status, 201);
   assert.equal((await get('/cash')).balances[0].balance, '-100.00');
   assert.equal((await call(`/purchases/${cash.id}/cancel`, { reason: 'erro' })).status, 422);
-  const [account] = await get('/accounts?filter=paid');
+  const [account] = (await get('/accounts?filter=paid')).rows;
   const [paid] = await get(`/accounts/${account.id}/payments`);
   await call(`/accounts/payments/${paid.id}/reverse`, { reason: 'erro' });
   // mercadoria já saiu do estoque: cancelamento bloqueado por inteiro
   await call('/stock/adjustments', { product_id: product.id, quantity_delta: -1, reason: 'saída' });
   assert.equal((await call(`/purchases/${cash.id}/cancel`, { reason: 'erro' })).status, 422);
-  assert.equal((await get('/accounts')).length, 1);
+  assert.equal((await get('/accounts')).rows.length, 1);
 });

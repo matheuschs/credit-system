@@ -42,7 +42,9 @@ test('caixa e contas', async () => {
   const { categories, methods } = await get('/accounts/options');
   const category = categories.find((c) => c.classification === 'BUSINESS');
   await call('/accounts', { description: 'Financiamento', classification: 'BUSINESS', category_id: category.id, amount: '100', due_date: '2027-01-31', installments: 3 });
-  const accounts = await get('/accounts');
+  const { rows: [group] } = await get("/accounts");
+  assert.equal(group.parts, 3);
+  const accounts = await get(`/accounts/series/${group.key}`);
   assert.deepEqual(accounts.map((a) => a.due_date), ['2027-01-31', '2027-02-28', '2027-03-31']);
 
   const path = `/accounts/${accounts[0].id}/payments`;
@@ -56,5 +58,6 @@ test('caixa e contas', async () => {
 
   assert.equal((await call(`/accounts/payments/${first.id}/reverse`, { reason: 'erro' })).status, 201);
   assert.equal((await get('/cash')).balances[0].balance, '960.00');
-  assert.equal((await get('/accounts'))[0].balance, '60.00');
+  assert.equal((await get('/accounts')).rows[0].balance, '60.00');
+  assert.equal((await get('/accounts/summary')).open, '260.00');
 });

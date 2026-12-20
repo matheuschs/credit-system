@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { pool } from '../config/database.js';
 import { AppError } from './AppError.js';
 import { transaction } from './transaction.js';
 
@@ -21,5 +22,7 @@ export const idempotent = (work) => async (req, res) => {
     await client.query('UPDATE idempotency_keys SET response_body = $3 WHERE user_id = $1 AND key = $2', [req.user.id, key, JSON.stringify(result)]);
     return result;
   });
+  // limpeza ocasional das chaves antigas (funciona também onde não há processo contínuo)
+  if (Math.random() < 0.02) pool.query("DELETE FROM idempotency_keys WHERE created_at < now() - interval '7 days'").catch(() => {});
   res.status(201).json(body);
 };

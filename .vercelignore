@@ -1,0 +1,6 @@
+backups
+scripts
+backend/test
+**/.env
+**/.env.*
+!**/.env.example

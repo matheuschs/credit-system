@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Boxes, CalendarClock, CreditCard, Fuel, FileText, HandCoins, Receipt, TrendingUp, TriangleAlert, Wallet } from 'lucide-react';
+import { ArrowRight, Boxes, CalendarClock, CreditCard, Fuel, FileText, HandCoins, Receipt, TrendingUp, TriangleAlert, Wallet } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { brl } from '../../components/MoneyFields.jsx';
+import Delta from '../../components/Delta.jsx';
 import LineChart from '../../components/LineChart.jsx';
 import ScoreRing from '../../components/ScoreRing.jsx';
 
@@ -34,15 +35,6 @@ function Tile({ icon: Icon, tone, label, value, foot, onClick }) {
     </>
   );
   return onClick ? <button className="tile" onClick={onClick}>{body}</button> : <div className="tile static">{body}</div>;
-}
-
-function Delta({ now, before, goodWhenUp }) {
-  if (!(before > 0)) return <span className="delta">Sem dados no período anterior</span>;
-  const pct = Math.round(((now - before) / before) * 100);
-  const up = pct >= 0;
-  const good = up === goodWhenUp;
-  const Icon = up ? ArrowUpRight : ArrowDownRight;
-  return <span className={`delta ${good ? 'good' : 'bad'}`}><Icon size={14} aria-hidden="true" /> {up ? '+' : ''}{pct}% em relação ao período anterior</span>;
 }
 
 export default function Dashboard({ onNavigate }) {

@@ -1,5 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { pool } from '../config/database.js';
+import pg from 'pg';
+import { env } from '../config/env.js';
+
+// as migrations usam trava de sessão: precisam da conexão direta, não da que passa pelo pooler
+const pool = new pg.Pool({ connectionString: env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL, max: 1 });
 
 const dir = new URL('./migrations/', import.meta.url);
 const client = await pool.connect();

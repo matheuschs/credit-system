@@ -5,6 +5,6 @@ cd "$(dirname "$0")/.."
 set -a; . backend/.env; set +a
 mkdir -p backups
 file="backups/loja-$(date +%F-%H%M%S).dump"
-pg_dump "$DATABASE_URL" --format=custom --file="$file"
+pg_dump "${DATABASE_URL_UNPOOLED:-$DATABASE_URL}" --format=custom --file="$file"
 find backups -name 'loja-*.dump' -mtime +30 -delete
 echo "Backup criado: $file"

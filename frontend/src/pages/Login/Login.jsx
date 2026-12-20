@@ -21,7 +21,7 @@ export default function Login({ onLogin, initialError }) {
   return (
     <main className="login">
       <div className="theme-corner"><ThemeToggle /></div>
-      <h1>Gestão da loja</h1>
+      <h1>Gestão financeira</h1>
       <p className="note">Entre com seu e-mail e senha.</p>
       <form onSubmit={submit}>
         <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
