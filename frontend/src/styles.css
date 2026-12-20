@@ -333,6 +333,10 @@ table.sub th { background: var(--table-head); }
 
 /* ---------- responsividade mobile (desktop permanece igual) ---------- */
 @media (max-width: 52rem) {
+  /* barreira final contra scroll horizontal da página inteira */
+  html, body { max-width: 100%; overflow-x: hidden; }
+  .app, .content, main, main.wide { width: 100%; max-width: 100%; min-width: 0; }
+
   header { flex-wrap: wrap; justify-content: space-between; gap: .5rem .75rem; padding: .6rem 1rem; }
   header > span { font-size: .95rem; }
   header .theme-toggle { padding: .4rem .7rem; }
@@ -349,7 +353,7 @@ table.sub th { background: var(--table-head); }
   .desc.nowrap, .worst li { flex-wrap: wrap; }
 
   /* tabelas largas rolam dentro do cartão em vez de esmagar a tela */
-  .scroll { -webkit-overflow-scrolling: touch; }
+  .scroll { max-width: 100%; -webkit-overflow-scrolling: touch; }
   .scroll > table { min-width: 44rem; }
 
   .modal { width: 96vw; max-height: 94vh; }
