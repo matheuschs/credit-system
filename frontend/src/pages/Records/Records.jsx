@@ -1,18 +1,32 @@
-import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Package, PauseCircle, Plus, Truck, UserRound } from 'lucide-react';
 import { api } from '../../services/api.js';
 import Field from '../../components/Field.jsx';
+import FiltersBar from '../../components/FiltersBar.jsx';
 import Modal from '../../components/Modal.jsx';
-import PageHead from '../../components/PageHead.jsx';
+import PageHero from '../../components/PageHero.jsx';
+import Pager from '../../components/Pager.jsx';
+import Stat from '../../components/Stat.jsx';
 import StockPanel from '../../components/StockPanel.jsx';
+import useDebounced from '../../hooks/useDebounced.js';
 import { pages } from './config.js';
+
+const ICONS = { customers: UserRound, suppliers: Truck, products: Package };
+const SUBTITLES = {
+  customers: 'Cadastro das pessoas que compram na loja. Ative ou inative conforme a necessidade.',
+  suppliers: 'Cadastro de quem fornece as mercadorias da loja.',
+  products: 'Cadastro dos produtos vendidos, com preços e estoque.',
+};
 
 export default function Records({ kind, me }) {
   const { title, newLabel, columns, fields, adminWrites } = pages[kind];
+  const Icon = ICONS[kind] ?? UserRound;
   const admin = me.role === 'ADMIN';
   const canWrite = admin || !adminWrites;
   const [rows, setRows] = useState([]);
   const [search, setSearch] = useState('');
+  const term = useDebounced(search.trim());
+  const [situation, setSituation] = useState('');
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -26,11 +40,12 @@ export default function Records({ kind, me }) {
 
   useEffect(() => {
     let current = true; // ignora respostas de buscas antigas
-    api(`/${kind}?q=${encodeURIComponent(search)}&page=${page}`)
+    api(`/${kind}?q=${encodeURIComponent(term)}&page=${page}`)
       .then((data) => current && setRows(data))
       .catch((e) => current && setError(e.message));
     return () => { current = false; };
-  }, [kind, search, page, version]);
+  }, [kind, term, page, version]);
+  useEffect(() => { setPage(1); }, [term, situation, kind]);
 
   async function send(path, method, body, onError = setError) {
     setBusy(true);
@@ -53,33 +68,57 @@ export default function Records({ kind, me }) {
     if (await send(editing ? `/${kind}/${editing.id}` : `/${kind}`, editing ? 'PATCH' : 'POST', body, setFormError)) closeForm();
   }
 
+  const visible = useMemo(() => rows.filter((row) => !situation
+    || (situation === 'active' ? row.active : !row.active)), [rows, situation]);
+  const active = rows.filter((r) => r.active).length;
+  const inactive = rows.length - active;
+  const count = (page - 1) * 50 + rows.length + (rows.length === 50 ? 1 : 0);
+  const noun = kind === 'customers' ? 'clientes' : kind === 'suppliers' ? 'fornecedores' : 'produtos';
+  const clear = () => { setSearch(''); setSituation(''); setPage(1); };
+
   return (
     <>
-      <PageHead title={title}>
+      <PageHero icon={Icon} title={title} subtitle={SUBTITLES[kind]}>
         {canWrite && <button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> {newLabel}</button>}
-      </PageHead>
+      </PageHero>
       {error && <p role="alert">{error}</p>}
-      <input aria-label="Buscar" placeholder="Buscar" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-      <div className="scroll">
-        <table>
-          <thead><tr>{columns.map(([, label]) => <th key={label}>{label}</th>)}<th>Ações</th></tr></thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                {columns.map(([key, , format]) => <td key={key}>{format ? format(row[key]) : row[key]}</td>)}
-                <td className="actions">
-                  {canWrite && <button onClick={() => setEditing(row)}>Editar</button>}
-                  {admin && <button onClick={() => send(`/${kind}/${row.id}`, 'PATCH', { active: !row.active })}>{row.active ? 'Inativar' : 'Reativar'}</button>}
-                  {admin && kind === 'products' && <button onClick={() => setStock(row)}>Estoque</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      <div className="stats">
+        <Stat icon={Icon} tone="teal" label="Registros na lista" value={rows.length} foot="Carregados nesta consulta" />
+        <Stat icon={CheckCircle2} tone="green" label="Ativos" value={active} foot="Disponíveis para uso" />
+        <Stat icon={PauseCircle} tone="amber" label="Inativos" value={inactive} foot="Não aparecem nas escolhas" />
       </div>
-      {!rows.length && <p>Nenhum registro nesta busca.</p>}
-      {page > 1 && <button onClick={() => setPage(page - 1)}>Página anterior</button>}
-      {rows.length === 50 && <button onClick={() => setPage(page + 1)}>Próxima página</button>}
+
+      <FiltersBar search={search} onSearch={setSearch} placeholder={`Buscar ${noun}…`} srLabel={`Buscar em ${title}`} onClear={clear}>
+        <label>Situação
+          <select value={situation} onChange={(e) => setSituation(e.target.value)}>
+            <option value="">Todos</option><option value="active">Ativos</option><option value="inactive">Inativos</option>
+          </select>
+        </label>
+      </FiltersBar>
+
+      <section className="table-card">
+        <h2><Icon size={18} aria-hidden="true" /> {title}</h2>
+        <div className="scroll flush">
+          <table>
+            <thead><tr>{columns.map(([, label]) => <th key={label}>{label}</th>)}<th>Ações</th></tr></thead>
+            <tbody>
+              {visible.map((row) => (
+                <tr key={row.id}>
+                  {columns.map(([key, , format]) => <td key={key}>{format ? format(row[key]) : row[key]}</td>)}
+                  <td className="actions">
+                    {canWrite && <button onClick={() => setEditing(row)}>Editar</button>}
+                    {admin && <button onClick={() => send(`/${kind}/${row.id}`, 'PATCH', { active: !row.active })}>{row.active ? 'Inativar' : 'Reativar'}</button>}
+                    {admin && kind === 'products' && <button onClick={() => setStock(row)}>Estoque</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!visible.length && <div className="empty"><strong>Nenhum registro nesta busca</strong><span>Ajuste os filtros ou cadastre um novo.</span></div>}
+        {rows.length > 0 && <Pager page={page} count={count} size={50} shown={visible.length} noun={noun} onPage={setPage} />}
+      </section>
 
       {stock && (
         <Modal title={`Estoque de ${stock.name}`} onClose={() => setStock(null)}>

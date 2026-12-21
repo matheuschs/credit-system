@@ -1,50 +1,134 @@
-import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDownRight, ArrowUpRight, Banknote, CreditCard, Landmark, Plus, Receipt, Wallet } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useSend } from '../../hooks/useSend.js';
+import useDebounced from '../../hooks/useDebounced.js';
+import FiltersBar, { range } from '../../components/FiltersBar.jsx';
 import Modal from '../../components/Modal.jsx';
-import PageHead from '../../components/PageHead.jsx';
+import PageHero from '../../components/PageHero.jsx';
+import Pager from '../../components/Pager.jsx';
+import Stat from '../../components/Stat.jsx';
+import { paginate } from '../../components/paginate.js';
 import { Method, Place, brl, places } from '../../components/MoneyFields.jsx';
+
+const SOURCE = { MANUAL: 'Manual', PAYMENT: 'Venda', OPENING: 'Abertura', EXPENSE: 'Gasto', ACCOUNT: 'Conta', REVERSAL: 'Estorno' };
 
 export default function Cash() {
   const [data, setData] = useState({ balances: [], history: [] });
+  const [dashboard, setDashboard] = useState(null);
   const [methods, setMethods] = useState([]);
   const [reversing, setReversing] = useState(null);
   const [manual, setManual] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [search, setSearch] = useState('');
+  const [place, setPlace] = useState('');
+  const [direction, setDirection] = useState('');
+  const [source, setSource] = useState('');
+  const [preset, setPreset] = useState('3m');
+  const [[from, to], setDates] = useState(() => range('3m'));
+  const [page, setPage] = useState(1);
+  const term = useDebounced(search.trim().toLowerCase());
+
   const load = () => api('/cash').then(setData);
   const { submit, send, error, setError, busy } = useSend(load);
   useEffect(() => {
     load().catch((e) => setError(e.message));
     api('/accounts/options').then((o) => setMethods(o.methods)).catch((e) => setError(e.message));
   }, []);
-  const total = data.balances.reduce((sum, b) => sum + Math.round(b.balance * 100), 0) / 100;
+  useEffect(() => {
+    if (!from || !to) return;
+    api(`/dashboard?from=${from}&to=${to}`).then(setDashboard).catch(() => setDashboard(null));
+  }, [from, to]);
+  useEffect(() => { setPage(1); }, [term, place, direction, source, from, to]);
+
+  const filtered = useMemo(() => data.history.filter((t) => {
+    const day = String(t.occurred_at ?? '').slice(0, 10);
+    return (!term || String(t.description ?? '').toLowerCase().includes(term) || String(t.amount ?? '').includes(term))
+      && (!place || t.money_location === place)
+      && (!direction || t.direction === direction)
+      && (!source || t.source_type === source)
+      && (!from || !to || (day >= from && day <= to));
+  }), [data.history, term, place, direction, source, from, to]);
+  const view = paginate(filtered, page);
+
+  const balanceOf = (location) => data.balances.find((b) => b.money_location === location)?.balance ?? 0;
+  const total = data.balances.reduce((sum, b) => sum + cents(b.balance), 0) / 100;
   const pending = data.balances.filter((b) => !b.opened);
+  const incoming = filtered.filter((t) => t.direction === 'IN').reduce((sum, t) => sum + cents(t.amount), 0) / 100;
+  const outgoing = filtered.filter((t) => t.direction === 'OUT').reduce((sum, t) => sum + cents(t.amount), 0) / 100;
+
+  function cents(v) { return Math.round(Number(String(v ?? '').replace(',', '.')) * 100) || 0; }
 
   async function reverse(event) {
     event.preventDefault();
     if (await send(`/cash/${reversing}/reverse`, { reason: new FormData(event.target).get('reason') })) setReversing(null);
   }
+  const pick = (value) => { setPreset(value); setPage(1); if (value !== 'custom') setDates(range(value)); };
+  const clear = () => { setPreset('3m'); setDates(range('3m')); setSearch(''); setPlace(''); setDirection(''); setSource(''); setPage(1); };
 
   return (
     <>
-      <PageHead title={`Caixa: ${brl(total)}`}>
+      <PageHero icon={Wallet} tone="blue" title="Caixa" subtitle={`Saldo total ${brl(total)}. Abertura, lançamentos manuais e estornos por local.`}>
         {pending.length > 0 && <button onClick={() => setOpening(true)}>Saldo inicial</button>}
         <button onClick={() => setManual(true)}><Plus size={16} aria-hidden="true" /> Lançamento manual</button>
-      </PageHead>
+      </PageHero>
       {total < 0 && <p role="alert">O saldo está negativo. Confira os lançamentos.</p>}
       {error && <p role="alert">{error}</p>}
-      <ul>{data.balances.map((b) => <li key={b.money_location}>{places[b.money_location]}: {brl(b.balance)}</li>)}</ul>
 
-      <h2>Últimos lançamentos</h2>
-      <ul>
-        {data.history.map((t) => (
-          <li key={t.id}>
-            {new Date(t.occurred_at).toLocaleString('pt-BR')}: {t.direction === 'IN' ? '+' : '−'} {brl(t.amount)}, {t.description} ({places[t.money_location]})
-            {t.source_type === 'MANUAL' && !t.reversal_of_id && !t.reversed && <button onClick={() => setReversing(t.id)}>Estornar</button>}
-          </li>
-        ))}
-      </ul>
+      <div className="stats">
+        <Stat icon={Wallet} tone="blue" label="Saldo total" value={brl(total)} foot="Dinheiro + banco" />
+        <Stat icon={Banknote} tone="green" label={places.DRAWER} value={brl(balanceOf('DRAWER'))} foot="Disponível na loja" />
+        <Stat icon={Landmark} tone="teal" label={places.BANK} value={brl(balanceOf('BANK'))} foot="Saldo em conta" />
+        <Stat icon={CreditCard} tone="amber" label="Cartão a receber" value={brl(dashboard?.card_pending ?? 0)} foot="Pagamentos pendentes" />
+      </div>
+
+      <FiltersBar search={search} onSearch={setSearch} placeholder="Buscar lançamento…" srLabel="Buscar em caixa"
+        preset={preset} onPreset={pick} dates={[from, to]} onDates={setDates} onClear={clear}>
+        <label>Local
+          <select value={place} onChange={(e) => setPlace(e.target.value)}>
+            <option value="">Todos</option>{Object.entries(places).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+        <label>Direção
+          <select value={direction} onChange={(e) => setDirection(e.target.value)}>
+            <option value="">Todas</option><option value="IN">Entradas</option><option value="OUT">Saídas</option>
+          </select>
+        </label>
+        <label>Origem
+          <select value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="">Todas</option>{Object.entries(SOURCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+      </FiltersBar>
+
+      <section className="table-card">
+        <h2><Receipt size={18} aria-hidden="true" /> Lançamentos</h2>
+        <div className="scroll flush">
+          <table>
+            <thead><tr><th>Data</th><th>Descrição</th><th>Local</th><th>Origem</th><th>Valor</th><th>Ações</th></tr></thead>
+            <tbody>
+              {view.rows.map((t) => (
+                <tr key={t.id} className={t.reversed ? 'reversed' : undefined}>
+                  <td>{new Date(t.occurred_at).toLocaleString('pt-BR')}</td>
+                  <td><span className="desc"><span className={`dash-icon sm ${t.direction === 'IN' ? 'green' : 'red'}`}>
+                    {t.direction === 'IN' ? <ArrowUpRight size={16} aria-hidden="true" /> : <ArrowDownRight size={16} aria-hidden="true" />}
+                  </span><strong>{t.description}</strong></span></td>
+                  <td>{places[t.money_location] ?? t.money_location}</td>
+                  <td><span className="badge">{SOURCE[t.source_type] ?? t.source_type}</span></td>
+                  <td className={`num ${t.direction === 'IN' ? '' : 'late-value'}`}>{t.direction === 'IN' ? '+' : '−'} {brl(t.amount)}</td>
+                  <td className="actions">
+                    {t.source_type === 'MANUAL' && !t.reversal_of_id && !t.reversed && <button onClick={() => setReversing(t.id)}>Estornar</button>}
+                    {t.reversed && <span className="badge cancelled">Estornado</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!view.rows.length && <div className="empty"><strong>Nenhum lançamento encontrado</strong><span>Ajuste os filtros ou registre um lançamento manual.</span></div>}
+        {view.count > 0 && <Pager page={view.page} count={view.count} size={view.size} shown={view.rows.length} noun="lançamentos" onPage={setPage} />}
+      </section>
+      {filtered.length > 0 && <p className="note">Entradas: {brl(incoming)} · Saídas: {brl(outgoing)} no filtro atual.</p>}
 
       {opening && (
         <Modal title="Saldo inicial" onClose={() => setOpening(false)}>

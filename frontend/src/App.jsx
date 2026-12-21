@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, FileText, HandCoins, KeyRound, LayoutDashboard, LogOut, Package, Receipt, ShieldCheck, ShoppingCart, Truck, UserRound, Wallet } from 'lucide-react';
+import { Boxes, FileText, HandCoins, KeyRound, LayoutDashboard, LogOut, Package, Receipt, ShieldCheck, ShoppingCart, Truck, UserRound, Wallet } from 'lucide-react';
 import ThemeToggle from './components/ThemeToggle.jsx';
 import { api } from './services/api.js';
 import Login from './pages/Login/Login.jsx';
@@ -18,7 +18,7 @@ import Account from './pages/Account/Account.jsx';
 // [chave, rótulo, ícone, só empresário]
 const MENU = [
   ['Operação', [['dashboard', 'Painel', LayoutDashboard, true], ['sales', 'Vendas', ShoppingCart], ['credit', 'Crediário', HandCoins], ['customers', 'Clientes', UserRound]]],
-  ['Estoque', [['products', 'Produtos', Package], ['suppliers', 'Fornecedores', Truck], ['purchases', 'Compras', ClipboardList, true]]],
+  ['Estoque', [['products', 'Produtos', Package], ['suppliers', 'Fornecedores', Truck], ['purchases', 'Mercadorias', Boxes, true]]],
   ['Financeiro', [['cash', 'Caixa', Wallet, true], ['accounts', 'Contas', FileText, true], ['expenses', 'Gastos', Receipt, true]]],
   ['Sistema', [['users', 'Usuários', ShieldCheck, true], ['account', 'Minha senha', KeyRound]]],
 ];
@@ -52,7 +52,7 @@ export default function App() {
   const admin = user.role === 'ADMIN';
   const current = tab ?? (admin ? 'dashboard' : 'sales');
   const pages = {
-    dashboard: <Dashboard onNavigate={setTab} />, sales: <Sales me={user} />, credit: <Credit me={user} />, purchases: <Purchases />,
+    dashboard: <Dashboard onNavigate={setTab} />, sales: <Sales me={user} />, credit: <Credit me={user} />, purchases: <Purchases onNavigate={setTab} />,
     customers: <Records kind="customers" me={user} />, products: <Products me={user} />, suppliers: <Records kind="suppliers" me={user} />,
     cash: <Cash />, accounts: <Accounts />, expenses: <Expenses />, users: <Users me={user} />, account: <Account onChanged={leave} />,
   };
