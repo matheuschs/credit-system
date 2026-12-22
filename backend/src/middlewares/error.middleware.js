@@ -17,6 +17,6 @@ export function errorMiddleware(error, req, res, next) {
   }
   if (error.code === '23503') return res.status(422).json({ error: 'Categoria ou forma de pagamento inválida' });
   const status = error.status ?? 500;
-  if (status >= 500) console.error(error);
+  if (status >= 500) console.error({ requestId: req.id, code: error.code, constraint: error.constraint });
   res.status(status).json({ error: status >= 500 ? 'Erro interno' : error.message });
 }

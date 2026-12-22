@@ -17,9 +17,15 @@ export const env = z.object({
   DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
   JWT_SECRET: z.string().min(32, 'use ao menos 32 caracteres'),
   STORE_TIMEZONE: z.string().default('America/Sao_Paulo'),
-  COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  COOKIE_SECURE: z.enum(['true', 'false'])
+    .default(process.env.NODE_ENV === 'production' ? 'true' : 'false')
+    .transform((v) => v === 'true'),
   // use 'none' apenas se o navegador chamar a API em outro domínio (com proxy, mantém 'strict')
   COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('strict'),
+  // só confia em X-Forwarded-For quando há proxy conhecido (Render ou opt-in explícito)
+  TRUST_PROXY: z.enum(['true', 'false'])
+    .default(process.env.RENDER === 'true' ? 'true' : 'false')
+    .transform((v) => v === 'true'),
   PORT: z.coerce.number().default(3001),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),

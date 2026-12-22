@@ -4,6 +4,8 @@ import { pool } from '../../config/database.js';
 import { env } from '../../config/env.js';
 import { authenticate, requireRole } from '../../middlewares/auth.middleware.js';
 import { id, money, required } from '../../utils/fields.js';
+import { maskCpf } from '../../utils/pii.js';
+import { transaction } from '../../utils/transaction.js';
 import { idempotent } from '../../utils/idempotency.js';
 import * as service from './credit.service.js';
 
@@ -31,7 +33,10 @@ export const creditRoutes = Router()
        FROM v_installment_balances v JOIN customers c ON c.id = v.customer_id
        WHERE v.status = 'ACTIVE' AND v.balance > 0 GROUP BY c.id ORDER BY overdue DESC, c.full_name`, [env.STORE_TIMEZONE]);
     const scores = await service.scoresOf(pool, rows.map((r) => r.id));
-    res.json(rows.map((r) => ({ ...r, score: scores.get(r.id) ?? { score: null } })));
+    res.json(rows.map((r) => ({
+      ...r, cpf: req.user.role === 'ADMIN' ? r.cpf : maskCpf(r.cpf),
+      score: scores.get(r.id) ?? { score: null },
+    })));
   })
   .get('/customers/:id', async (req, res) => {
     const customer = id.parse(req.params.id);
@@ -45,6 +50,10 @@ export const creditRoutes = Router()
        WHERE customer_id = $1 AND kind = 'INSTALLMENT' ORDER BY id DESC LIMIT 30`, [customer]);
     const { rows: [info] } = await pool.query('SELECT id, full_name, cpf, phone, street, street_number, district, city FROM customers WHERE id = $1', [customer]);
     const sheets = await service.sheetsOf(pool, customer);
+    if (info && req.user.role !== 'ADMIN') {
+      info.cpf = maskCpf(info.cpf);
+      for (const field of ['phone', 'street', 'street_number', 'district', 'city']) delete info[field];
+    }
     res.json({ installments: installments.rows, payments: payments.rows, customer: info, sheets, score: (await service.scoresOf(pool, [customer])).get(customer) ?? { score: null, items: [] } });
   })
   .post('/customers/:id/payments', idempotent((req, db) => service.receiveInstallments(db, id.parse(req.params.id), receipt.parse(req.body), req.user)))
@@ -59,7 +68,7 @@ export const creditRoutes = Router()
     service.editLine(db, id.parse(req.params.id), z.object({ amount: positive, date: z.string().date('Data inválida') }).parse(req.body), req.user)))
   .patch('/installments/:id/due', requireRole('ADMIN'), async (req, res) => {
     const data = z.object({ due_date: z.string().date('Data inválida'), penalize: z.boolean().default(true) }).parse(req.body);
-    res.json(await service.changeDueDate(pool, id.parse(req.params.id), data, req.user.id));
+    res.json(await transaction((db) => service.changeDueDate(db, id.parse(req.params.id), data, req.user.id)));
   })
   .post('/payments/:id/reverse', requireRole('ADMIN'), idempotent((req, db) =>
     service.reverseReceipt(db, id.parse(req.params.id), required(150).parse(req.body.reason), req.user.id)));

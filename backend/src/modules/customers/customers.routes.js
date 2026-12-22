@@ -16,4 +16,8 @@ const schema = z.object({
   phone: optional(20), street: optional(120), street_number: optional(20), district: optional(120), city: optional(120),
 });
 
-export const customersRoutes = crud({ table: 'customers', schema, nameColumn: 'full_name', searchColumns: ['full_name', 'cpf', 'phone'] });
+export const customersRoutes = crud({
+  table: 'customers', schema, nameColumn: 'full_name',
+  searchColumns: ['full_name', 'cpf', 'phone'], adminSearchColumns: ['cpf', 'phone'],
+  adminColumns: ['phone', 'street', 'street_number', 'district', 'city'],
+});

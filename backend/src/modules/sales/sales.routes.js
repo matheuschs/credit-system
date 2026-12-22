@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { pool } from '../../config/database.js';
 import { authenticate, requireRole } from '../../middlewares/auth.middleware.js';
 import { id, money, required } from '../../utils/fields.js';
+import { maskCpf } from '../../utils/pii.js';
 import { idempotent } from '../../utils/idempotency.js';
 import * as service from './sales.service.js';
 import { scoresOf } from '../credit/credit.service.js';
@@ -30,7 +31,10 @@ export const salesRoutes = Router()
       pool.query('SELECT id, name FROM payment_methods WHERE active ORDER BY id'),
     ]);
     const scores = await scoresOf(pool, customers.rows.map((c) => c.id));
-    const withScore = customers.rows.map((c) => ({ ...c, score: scores.get(c.id)?.score ?? null, band: scores.get(c.id)?.band ?? null }));
+    const withScore = customers.rows.map((c) => ({
+      ...c, cpf: req.user.role === 'ADMIN' ? c.cpf : maskCpf(c.cpf),
+      score: scores.get(c.id)?.score ?? null, band: scores.get(c.id)?.band ?? null,
+    }));
     res.json({ customers: withScore, products: products.rows, methods: methods.rows });
   })
   .get('/receivables', admin, async (req, res) => {
@@ -40,8 +44,10 @@ export const salesRoutes = Router()
     );
     res.json(rows);
   })
-  .post('/payments/:id/receive', admin, idempotent((req, db) =>
-    service.receive(db, id.parse(req.params.id), req.body.amount ? positive.parse(req.body.amount) : undefined, req.user.id)))
+  .post('/payments/:id/receive', admin, idempotent((req, db) => {
+    const body = z.object({ amount: positive.optional() }).parse(req.body);
+    return service.receive(db, id.parse(req.params.id), body.amount, req.user.id);
+  }))
   .get('/', async (req, res) => {
     const { rows } = await pool.query(
       `SELECT s.id, s.customer_id, c.full_name AS customer, s.discount, s.total_amount, s.status, s.created_at

@@ -3,6 +3,7 @@ import { pool } from '../config/database.js';
 import { authenticate, requireRole } from '../middlewares/auth.middleware.js';
 import { AppError } from './AppError.js';
 import { id } from './fields.js';
+import { maskCpf } from './pii.js';
 
 // nomes de tabela e coluna vêm só do código (o zod descarta chaves desconhecidas)
 export async function insert(db, table, data) {
@@ -14,18 +15,22 @@ export async function insert(db, table, data) {
   return rows[0];
 }
 
-export function crud({ table, schema, nameColumn, searchColumns, adminWrites = false, adminColumns = [], create }) {
+export function crud({ table, schema, nameColumn, searchColumns, adminSearchColumns = [], adminWrites = false, adminColumns = [], create }) {
   const router = Router().use(authenticate);
   const write = adminWrites ? [requireRole('ADMIN')] : [];
   const view = (row, user) => {
-    if (user.role !== 'ADMIN') adminColumns.forEach((c) => delete row[c]);
+    if (user.role !== 'ADMIN') {
+      adminColumns.forEach((c) => delete row[c]);
+      if (Object.hasOwn(row, 'cpf')) row.cpf = maskCpf(row.cpf);
+    }
     return row;
   };
 
   router.get('/', async (req, res) => {
     const q = String(req.query.q ?? '').replace(/[\\%_]/g, '\\$&');
     const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 100000);
-    const where = searchColumns.map((c) => `${c} ILIKE $1`).join(' OR ');
+    const cols = req.user.role === 'ADMIN' ? searchColumns : searchColumns.filter((c) => !adminSearchColumns.includes(c));
+    const where = cols.map((c) => `${c} ILIKE $1`).join(' OR ');
     const { rows } = await pool.query(
       `SELECT * FROM ${table} WHERE ${where} ORDER BY ${nameColumn}, id LIMIT 50 OFFSET $2`,
       [`%${q}%`, (page - 1) * 50],

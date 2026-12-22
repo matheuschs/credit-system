@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import express, { Router } from 'express';
 import helmet from 'helmet';
 import { corsMiddleware } from './config/cors.js';
@@ -18,7 +19,9 @@ import { creditRoutes } from './modules/credit/credit.routes.js';
 import { expensesRoutes } from './modules/expenses/expenses.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 
-const api = Router()
+const api = Router();
+api.use((req, res, next) => { req.id = randomUUID(); res.set('Cache-Control', 'no-store'); next(); });
+api
   .use('/auth', authRoutes).use('/users', usersRoutes).use('/customers', customersRoutes)
   .use('/suppliers', suppliersRoutes).use('/products', productsRoutes).use('/stock', stockRoutes)
   .use('/cash', cashRoutes).use('/accounts', accountsRoutes).use('/purchases', purchasesRoutes)
@@ -26,7 +29,7 @@ const api = Router()
   .use('/dashboard', dashboardRoutes);
 
 export const app = express();
-app.set('trust proxy', 1);
+if (env.TRUST_PROXY) app.set('trust proxy', 1);
 app.use(helmet(), corsMiddleware, express.json({ limit: '100kb' }), api, Router().use('/api', api));
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 // em produção a própria API entrega as telas já compiladas (frontend/dist)
