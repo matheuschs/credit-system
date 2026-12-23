@@ -1,5 +1,5 @@
 export const places = { DRAWER: 'Dinheiro na loja', BANK: 'Banco' };
-export const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export const brl = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export const Place = () => (
   <label>Local do dinheiro

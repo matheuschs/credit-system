@@ -8,4 +8,4 @@ const TONES = ['teal', 'green', 'amber', 'blue', 'violet'];
 
 export const iconFor = (name) => ICONS[name] ?? Receipt;
 // cada categoria tem sempre a mesma cor
-export const toneFor = (name) => TONES[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) % TONES.length];
+export const toneFor = (name) => TONES[[...String(name ?? '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) % TONES.length];

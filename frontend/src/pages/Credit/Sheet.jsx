@@ -8,7 +8,7 @@ import { brl } from '../../components/MoneyFields.jsx';
 import { today } from '../../utils/dates.js';
 
 const cents = (v) => Math.round(Number(String(v ?? '').replace(',', '.')) * 100) || 0;
-const show = (d) => d.split('-').reverse().join('/');
+const show = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10).split('-').reverse().join('/') : '—');
 
 function DueRow({ i, admin, patch, busy }) {
   const [date, setDate] = useState(i.due_date);
