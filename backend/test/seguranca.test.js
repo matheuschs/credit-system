@@ -105,7 +105,7 @@ test('M1: COOKIE_SECURE é true por padrão em produção', () => {
 
 test('A2: dados pessoais são mascarados/ocultados de OPERATOR, mas preservados para ADMIN', async () => {
   const full = '52998224725';
-  const c1 = (await json(await call('/customers', { cookie: ctx.op })))[0];
+  const c1 = (await json(await call('/customers', { cookie: ctx.op }))).rows[0];
   assert.notEqual(c1.cpf, full);
   assert.equal(c1.phone, undefined);
   assert.equal(c1.street, undefined);
@@ -122,7 +122,7 @@ test('A2: dados pessoais são mascarados/ocultados de OPERATOR, mas preservados 
   assert.equal(c4.street, undefined);
 
   // ADMIN continua vendo o dado completo
-  const adminList = (await json(await call('/customers', { cookie: ctx.admin })))[0];
+  const adminList = (await json(await call('/customers', { cookie: ctx.admin }))).rows[0];
   assert.equal(adminList.cpf, full);
   assert.equal(adminList.phone, '11999998888');
 });

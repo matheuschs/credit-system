@@ -4,7 +4,7 @@ import { useSend } from '../hooks/useSend.js';
 
 export default function StockPanel({ product, onDone, onClose }) {
   const [history, setHistory] = useState([]);
-  const load = () => api(`/stock/movements?product_id=${product.id}`).then(setHistory);
+  const load = () => api(`/stock/movements?product_id=${product.id}`).then((d) => { setHistory(d); setError(''); });
   const { submit, error, setError, busy } = useSend(async () => { await load(); onDone(); });
   useEffect(() => { load().catch((e) => setError(e.message)); }, [product.id]);
 

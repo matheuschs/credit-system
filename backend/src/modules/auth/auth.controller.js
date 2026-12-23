@@ -19,4 +19,4 @@ export async function changePassword(req, res) {
   res.clearCookie(COOKIE, cookie).status(204).end();
 }
 
-export const me = (req, res) => res.json(req.user);
+export const me = (req, res) => res.json({ ...req.user, store_timezone: env.STORE_TIMEZONE });

@@ -1,13 +1,17 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { pool } from '../config/database.js';
 import { AppError } from './AppError.js';
 import { transaction } from './transaction.js';
+
+const canonical = (value) => Array.isArray(value) ? value.map(canonical)
+  : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, canonical(value[k])]))
+    : value;
 
 // grava a chave na mesma transação da operação: repetir o pedido não lança de novo
 export const idempotent = (work) => async (req, res) => {
   const key = z.string().uuid('Cabeçalho Idempotency-Key ausente ou inválido').parse(req.get('Idempotency-Key'));
-  const hash = createHash('sha256').update(JSON.stringify([req.originalUrl, req.body])).digest('hex');
+  const hash = createHash('sha256').update(JSON.stringify([req.originalUrl, canonical(req.body)])).digest('hex');
   const body = await transaction(async (client) => {
     const fresh = await client.query(
       'INSERT INTO idempotency_keys (user_id, key, request_hash) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
@@ -22,7 +26,6 @@ export const idempotent = (work) => async (req, res) => {
     await client.query('UPDATE idempotency_keys SET response_body = $3 WHERE user_id = $1 AND key = $2', [req.user.id, key, JSON.stringify(result)]);
     return result;
   });
-  // limpeza ocasional das chaves antigas (funciona também onde não há processo contínuo)
-  if (Math.random() < 0.02) pool.query("DELETE FROM idempotency_keys WHERE created_at < now() - interval '7 days'").catch(() => {});
+  // chaves são mantidas para impedir replay de operações financeiras
   res.status(201).json(body);
 };

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Banknote, CreditCard, Landmark, Plus, Receipt, Wallet } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useSend } from '../../hooks/useSend.js';
@@ -8,13 +8,13 @@ import Modal from '../../components/Modal.jsx';
 import PageHero from '../../components/PageHero.jsx';
 import Pager from '../../components/Pager.jsx';
 import Stat from '../../components/Stat.jsx';
-import { paginate } from '../../components/paginate.js';
 import { Method, Place, brl, places } from '../../components/MoneyFields.jsx';
+import { dateTimeBR } from '../../utils/dates.js';
 
-const SOURCE = { MANUAL: 'Manual', PAYMENT: 'Venda', OPENING: 'Abertura', EXPENSE: 'Gasto', ACCOUNT: 'Conta', REVERSAL: 'Estorno' };
+const SOURCE = { MANUAL: 'Manual', PAYMENT: 'Recebimento', OPENING: 'Abertura', EXPENSE: 'Gasto', ACCOUNT_PAYMENT: 'Conta paga' };
 
 export default function Cash() {
-  const [data, setData] = useState({ balances: [], history: [] });
+  const [data, setData] = useState({ balances: [], history: [], count: 0, page_size: 10 });
   const [dashboard, setDashboard] = useState(null);
   const [methods, setMethods] = useState([]);
   const [reversing, setReversing] = useState(null);
@@ -29,33 +29,32 @@ export default function Cash() {
   const [page, setPage] = useState(1);
   const term = useDebounced(search.trim().toLowerCase());
 
-  const load = () => api('/cash').then(setData);
+  const load = () => {
+    const params = new URLSearchParams({ page });
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    if (term) params.set('q', term);
+    if (place) params.set('place', place);
+    if (direction) params.set('direction', direction);
+    if (source) params.set('source', source);
+    return api(`/cash?${params}`).then((res) => { setData(res); setError(''); });
+  };
   const { submit, send, error, setError, busy } = useSend(load);
   useEffect(() => {
     load().catch((e) => setError(e.message));
     api('/accounts/options').then((o) => setMethods(o.methods)).catch((e) => setError(e.message));
-  }, []);
+  }, [from, to, term, place, direction, source, page]);
   useEffect(() => {
     if (!from || !to) return;
     api(`/dashboard?from=${from}&to=${to}`).then(setDashboard).catch(() => setDashboard(null));
   }, [from, to]);
   useEffect(() => { setPage(1); }, [term, place, direction, source, from, to]);
 
-  const filtered = useMemo(() => data.history.filter((t) => {
-    const day = String(t.occurred_at ?? '').slice(0, 10);
-    return (!term || String(t.description ?? '').toLowerCase().includes(term) || String(t.amount ?? '').includes(term))
-      && (!place || t.money_location === place)
-      && (!direction || t.direction === direction)
-      && (!source || t.source_type === source)
-      && (!from || !to || (day >= from && day <= to));
-  }), [data.history, term, place, direction, source, from, to]);
-  const view = paginate(filtered, page);
-
   const balanceOf = (location) => data.balances.find((b) => b.money_location === location)?.balance ?? 0;
   const total = data.balances.reduce((sum, b) => sum + cents(b.balance), 0) / 100;
   const pending = data.balances.filter((b) => !b.opened);
-  const incoming = filtered.filter((t) => t.direction === 'IN').reduce((sum, t) => sum + cents(t.amount), 0) / 100;
-  const outgoing = filtered.filter((t) => t.direction === 'OUT').reduce((sum, t) => sum + cents(t.amount), 0) / 100;
+  const incoming = data.history.filter((t) => t.direction === 'IN').reduce((sum, t) => sum + cents(t.amount), 0) / 100;
+  const outgoing = data.history.filter((t) => t.direction === 'OUT').reduce((sum, t) => sum + cents(t.amount), 0) / 100;
 
   function cents(v) { return Math.round(Number(String(v ?? '').replace(',', '.')) * 100) || 0; }
 
@@ -107,9 +106,9 @@ export default function Cash() {
           <table>
             <thead><tr><th>Data</th><th>Descrição</th><th>Local</th><th>Origem</th><th>Valor</th><th>Ações</th></tr></thead>
             <tbody>
-              {view.rows.map((t) => (
+              {data.history.map((t) => (
                 <tr key={t.id} className={t.reversed ? 'reversed' : undefined}>
-                  <td>{new Date(t.occurred_at).toLocaleString('pt-BR')}</td>
+                  <td>{dateTimeBR(t.occurred_at)}</td>
                   <td><span className="desc"><span className={`dash-icon sm ${t.direction === 'IN' ? 'green' : 'red'}`}>
                     {t.direction === 'IN' ? <ArrowUpRight size={16} aria-hidden="true" /> : <ArrowDownRight size={16} aria-hidden="true" />}
                   </span><strong>{t.description}</strong></span></td>
@@ -125,10 +124,10 @@ export default function Cash() {
             </tbody>
           </table>
         </div>
-        {!view.rows.length && <div className="empty"><strong>Nenhum lançamento encontrado</strong><span>Ajuste os filtros ou registre um lançamento manual.</span></div>}
-        {view.count > 0 && <Pager page={view.page} count={view.count} size={view.size} shown={view.rows.length} noun="lançamentos" onPage={setPage} />}
+        {!data.history.length && <div className="empty"><strong>Nenhum lançamento encontrado</strong><span>Ajuste os filtros ou registre um lançamento manual.</span></div>}
+        {data.count > 0 && <Pager page={page} count={data.count} size={data.page_size} shown={data.history.length} noun="lançamentos" onPage={setPage} />}
       </section>
-      {filtered.length > 0 && <p className="note">Entradas: {brl(incoming)} · Saídas: {brl(outgoing)} no filtro atual.</p>}
+      {data.history.length > 0 && <p className="note">Entradas: {brl(incoming)} · Saídas: {brl(outgoing)} nesta página.</p>}
 
       {opening && (
         <Modal title="Saldo inicial" onClose={() => setOpening(false)}>

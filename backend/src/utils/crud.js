@@ -32,10 +32,11 @@ export function crud({ table, schema, nameColumn, searchColumns, adminSearchColu
     const cols = req.user.role === 'ADMIN' ? searchColumns : searchColumns.filter((c) => !adminSearchColumns.includes(c));
     const where = cols.map((c) => `${c} ILIKE $1`).join(' OR ');
     const { rows } = await pool.query(
-      `SELECT * FROM ${table} WHERE ${where} ORDER BY ${nameColumn}, id LIMIT 50 OFFSET $2`,
+      `SELECT *, count(*) OVER ()::int AS total_rows FROM ${table} WHERE ${where} ORDER BY ${nameColumn}, id LIMIT 50 OFFSET $2`,
       [`%${q}%`, (page - 1) * 50],
     );
-    res.json(rows.map((row) => view(row, req.user)));
+    const count = rows[0]?.total_rows ?? 0;
+    res.json({ rows: rows.map((row) => { delete row.total_rows; return view(row, req.user); }), count, page_size: 50 });
   });
 
   router.post('/', ...write, async (req, res) => {
@@ -45,12 +46,15 @@ export function crud({ table, schema, nameColumn, searchColumns, adminSearchColu
 
   router.patch('/:id', ...write, async (req, res) => {
     const rowId = id.parse(req.params.id);
-    const data = schema.partial().parse(req.body);
+    // CPF mascarado devolvido a OPERATOR não pode ser reenviado na edição
+    const input = req.user.role === 'ADMIN' ? req.body : (({ cpf, ...rest }) => rest)(req.body);
+    const data = schema.partial().parse(input);
     // inativar ou reativar é sempre ação do administrador
     if (typeof req.body.active === 'boolean') {
       if (req.user.role !== 'ADMIN') throw new AppError(403, 'Seu perfil não permite esta ação');
       data.active = req.body.active;
     }
+    if (req.user.role !== 'ADMIN') delete data.cpf;
     const keys = Object.keys(data).filter((k) => data[k] !== undefined);
     if (!keys.length) throw new AppError(400, 'Nada para alterar');
     const { rows } = await pool.query(

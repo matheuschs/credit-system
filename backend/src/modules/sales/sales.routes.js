@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../config/database.js';
+import { env } from '../../config/env.js';
 import { authenticate, requireRole } from '../../middlewares/auth.middleware.js';
 import { id, money, required } from '../../utils/fields.js';
 import { maskCpf } from '../../utils/pii.js';
@@ -49,11 +50,31 @@ export const salesRoutes = Router()
     return service.receive(db, id.parse(req.params.id), body.amount, req.user.id);
   }))
   .get('/', async (req, res) => {
+    const f = z.object({
+      from: z.string().date().optional(), to: z.string().date().optional(),
+      status: z.enum(['DRAFT', 'CONFIRMED', 'CANCELLED']).optional(),
+      customer_id: id.optional(), q: z.string().trim().max(100).optional(),
+      page: z.coerce.number().int().min(1).max(100000).default(1),
+    }).parse(req.query);
+    const params = [env.STORE_TIMEZONE];
+    const where = [];
+    const add = (sql, value) => { params.push(value); where.push(sql.replace('?', `$${params.length}`)); };
+    if (f.from) add("(coalesce(s.sold_at, s.created_at) AT TIME ZONE $1)::date >= ?", f.from);
+    if (f.to) add("(coalesce(s.sold_at, s.created_at) AT TIME ZONE $1)::date <= ?", f.to);
+    if (f.status) add('s.status = ?', f.status);
+    if (f.customer_id) add('s.customer_id = ?', f.customer_id);
+    if (f.q) add("(s.id::text || ' ' || coalesce(c.full_name, '')) ILIKE ?", `%${f.q.replace(/[\\%_]/g, '\\$&')}%`);
+    const w = where.join(' AND ');
+    const PAGE = 10;
+    params.push((f.page - 1) * PAGE);
     const { rows } = await pool.query(
-      `SELECT s.id, s.customer_id, c.full_name AS customer, s.discount, s.total_amount, s.status, s.created_at
-       FROM sales s LEFT JOIN customers c ON c.id = s.customer_id ORDER BY s.id DESC LIMIT 100`,
-    );
-    res.json(rows);
+      `SELECT s.id, s.customer_id, c.full_name AS customer, s.discount, s.total_amount, s.status,
+         to_char(coalesce(s.sold_at, s.created_at) AT TIME ZONE $1, 'YYYY-MM-DD') AS sale_date,
+         count(*) OVER ()::int AS total_rows
+       FROM sales s LEFT JOIN customers c ON c.id = s.customer_id ${w ? `WHERE ${w}` : ''}
+       ORDER BY s.id DESC LIMIT ${PAGE} OFFSET $${params.length}`, params);
+    const count = rows[0]?.total_rows ?? 0;
+    res.json({ rows: rows.map((r) => { delete r.total_rows; return r; }), count, page_size: PAGE });
   })
   .get('/:id', async (req, res) => {
     const { rows } = await pool.query('SELECT product_id, quantity, unit_price FROM sale_items WHERE sale_id = $1 ORDER BY id', [id.parse(req.params.id)]);

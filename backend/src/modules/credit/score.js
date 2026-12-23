@@ -43,7 +43,7 @@ export function customerScore(installments, today) {
   const evaluated = window.filter((x) => x.evaluated);
   if (!evaluated.length) return { score: null, counted: 0, items: [] };
   const bonus = Math.min(window.reduce((s, x) => s + x.bonus, 0), RULES.bonusMax * evaluated.length);
-  const total = evaluated.reduce((s, x) => s + x.base, 0) + bonus - window.reduce((s, x) => s + x.penalty, 0);
+  const total = evaluated.reduce((s, x) => s + x.base, 0) + bonus - evaluated.reduce((s, x) => s + x.penalty, 0);
   const score = Math.min(100, Math.max(0, Math.round(total / evaluated.length)));
   return {
     score, band: band(score), counted: evaluated.length,

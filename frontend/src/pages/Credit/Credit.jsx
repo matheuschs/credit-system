@@ -25,7 +25,7 @@ export default function Credit({ me }) {
   const [page, setPage] = useState(1);
   const term = useDebounced(search.trim().toLowerCase());
 
-  const load = () => api('/credit/customers').then(setDebtors).catch((e) => setError(e.message));
+  const load = () => api('/credit/customers').then((d) => { setDebtors(d); setError(''); }).catch((e) => setError(e.message));
   useEffect(() => {
     load();
     api('/sales/options').then((o) => { setMethods(o.methods); setCustomers(o.customers); }).catch((e) => setError(e.message));

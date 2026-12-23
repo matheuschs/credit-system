@@ -107,12 +107,16 @@ export async function editLine(db, paymentId, { amount, date }, user) {
   if (!payment) throw new AppError(422, 'Recebimento não encontrado ou já estornado');
   const { rows: [info] } = await db.query(
     `SELECT count(DISTINCT i.sale_id)::int AS sales, min(i.sale_id) AS sale_id,
-       coalesce(sum(a.interest_amount + a.fine_amount + a.discount_amount), 0) AS extras
+       coalesce(sum(a.interest_amount + a.fine_amount + a.discount_amount), 0) AS extras,
+       array_agg(a.installment_id ORDER BY a.installment_id) AS installment_ids
      FROM payment_allocations a JOIN installments i ON i.id = a.installment_id WHERE a.payment_id = $1`, [paymentId]);
   if (info.sales !== 1) throw new AppError(422, 'Este recebimento cobre mais de uma venda. Estorne e lance de novo');
   if (Number(info.extras)) throw new AppError(422, 'Este recebimento tem juros, multa ou desconto. Estorne e lance de novo');
   await reverseReceipt(db, paymentId, 'Editado na ficha', user.id);
-  return receiveInstallments(db, payment.customer_id, { payment_method_id: payment.payment_method_id, amount, sale_id: info.sale_id, paid_on: date }, user);
+  return receiveInstallments(db, payment.customer_id, {
+    payment_method_id: payment.payment_method_id, amount, sale_id: info.sale_id,
+    installment_ids: info.installment_ids, paid_on: date,
+  }, user);
 }
 
 export async function createSheet(db, customerId, d, user) {
@@ -194,7 +198,7 @@ export async function sheetsOf(db, customerId) {
     `SELECT p.id, 'DOWN' AS type, p.sale_id, p.amount, p.status, p.created_at, 0 AS extras, false AS shared FROM payments p
        WHERE p.sale_id = ANY($1) AND p.status <> 'REVERSED'
      UNION ALL
-     SELECT p.id, 'PAYMENT', i.sale_id, sum(a.amount), p.status, p.created_at, sum(a.interest_amount + a.fine_amount + a.discount_amount),
+     SELECT p.id, 'PAYMENT', i.sale_id, sum(a.amount), p.status, p.created_at, sum(a.interest_amount + a.fine_amount - a.discount_amount),
        (SELECT count(DISTINCT i2.sale_id) > 1 FROM payment_allocations a2 JOIN installments i2 ON i2.id = a2.installment_id WHERE a2.payment_id = p.id)
      FROM payment_allocations a JOIN installments i ON i.id = a.installment_id JOIN payments p ON p.id = a.payment_id
      WHERE i.sale_id = ANY($1) AND p.status <> 'REVERSED' GROUP BY p.id, i.sale_id

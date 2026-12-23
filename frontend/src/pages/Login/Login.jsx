@@ -9,6 +9,7 @@ export default function Login({ onLogin, initialError }) {
 
   async function submit(event) {
     event.preventDefault();
+    setError('');
     setBusy(true);
     try {
       onLogin(await api('/auth/login', { method: 'POST', body: Object.fromEntries(new FormData(event.target)) }));

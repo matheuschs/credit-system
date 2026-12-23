@@ -18,7 +18,8 @@ export function useSend(onDone) {
     try {
       await api(path, { method: 'POST', body, key: pending.current[signature] });
       delete pending.current[signature];
-      await onDone();
+      // a escrita já aconteceu: falha ao recarregar não pode fazer o chamador tratar como erro
+      try { await onDone(); } catch (e) { setError(e.message); }
       return true;
     } catch (e) {
       if (e.status < 500) delete pending.current[signature];

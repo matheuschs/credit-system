@@ -51,6 +51,7 @@ export default function Accounts() {
     ];
     if (open) tasks.push(api(`/accounts/${open.id}`).then(setDetail), api(`/accounts/${open.id}/payments`).then(setPayments));
     await Promise.all(tasks);
+    setError('');
   }
   const { submit, send, error, setError, busy } = useSend(reloadAll);
   const fail = (e) => setError(e.message);

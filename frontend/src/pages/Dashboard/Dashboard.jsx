@@ -48,14 +48,14 @@ export default function Dashboard({ onNavigate }) {
   const go = (tab) => () => onNavigate(tab);
 
   useEffect(() => {
-    api('/dashboard/series?months=12').then(setSeries).catch((e) => setError(e.message));
+    api('/dashboard/series?months=12').then((d) => { setSeries(d); setError(''); }).catch((e) => setError(e.message));
   }, []);
 
   useEffect(() => {
     let current = true;
     setData(null);
     if (from && to) {
-      api(`/dashboard?from=${from}&to=${to}`).then((d) => current && setData(d)).catch((e) => current && setError(e.message));
+      api(`/dashboard?from=${from}&to=${to}`).then((d) => current && (setData(d), setError(''))).catch((e) => current && setError(e.message));
     }
     return () => { current = false; };
   }, [from, to]);

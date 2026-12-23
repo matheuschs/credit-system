@@ -16,6 +16,10 @@ const itemsOf = async (db, id) => (await db.query('SELECT * FROM sale_items WHER
 export async function saveDraft(db, id, { items, customer_id, discount }, user) {
   const current = id ? await lock(db, id, ['DRAFT']) : null;
   if (user.role !== 'ADMIN' && cents(discount) !== cents(current?.discount ?? 0)) throw forbidden();
+  if (customer_id) {
+    const { rowCount } = await db.query('SELECT 1 FROM customers WHERE id = $1 AND active', [customer_id]);
+    if (!rowCount) throw new AppError(422, 'Cliente não encontrado ou inativo');
+  }
   const saleId = id ?? (await insert(db, 'sales', { user_id: user.id })).id;
   // o preço vem do cadastro; no rascunho já existente, mantém o preço combinado
   const previous = new Map((await itemsOf(db, saleId)).map((i) => [i.product_id, i.unit_price]));
@@ -51,6 +55,8 @@ export async function confirm(db, id, { payments, plan }, userId) {
   if (!financed !== !plan) throw new AppError(422, 'Pagamentos e parcelas devem somar o total da venda');
   if (financed) {
     if (!sale.customer_id) throw new AppError(422, 'Venda no crediário exige cliente cadastrado');
+    const { rowCount } = await db.query('SELECT 1 FROM customers WHERE id = $1 AND active', [sale.customer_id]);
+    if (!rowCount) throw new AppError(422, 'Cliente não encontrado ou inativo');
     if (financed < plan.installments) throw new AppError(422, 'Há parcelas demais para este valor');
     // a sobra dos centavos vai para a última parcela
     await db.query(

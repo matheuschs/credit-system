@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Boxes, FileText, HandCoins, KeyRound, LayoutDashboard, LogOut, Package, Receipt, ShieldCheck, ShoppingCart, Truck, UserRound, Wallet } from 'lucide-react';
 import ThemeToggle from './components/ThemeToggle.jsx';
+import { setStoreTimezone } from './utils/dates.js';
 import { api } from './services/api.js';
 import Login from './pages/Login/Login.jsx';
 import Dashboard from './pages/Dashboard/Dashboard.jsx';
@@ -29,7 +30,7 @@ export default function App() {
   const [tab, setTab] = useState(null);
 
   useEffect(() => {
-    api('/auth/me').then(setUser).catch((e) => {
+    api('/auth/me').then((u) => { setError(''); setStoreTimezone(u.store_timezone); setUser(u); }).catch((e) => {
       setUser(null);
       if (e.status !== 401) setError(e.message);
     });
@@ -47,7 +48,7 @@ export default function App() {
   const leave = () => { setUser(null); setTab(null); };
 
   if (user === undefined) return <p className="loading">Carregando…</p>;
-  if (!user) return <Login onLogin={(u) => { setError(''); setUser(u); }} initialError={error} />;
+  if (!user) return <Login onLogin={(u) => { setError(''); setStoreTimezone(u.store_timezone); setUser(u); }} initialError={error} />;
 
   const admin = user.role === 'ADMIN';
   const current = tab ?? (admin ? 'dashboard' : 'sales');
@@ -68,7 +69,7 @@ export default function App() {
               <div key={group} className="group">
                 <span>{group}</span>
                 {visible.map(([key, label, Icon]) => (
-                  <button key={key} aria-current={current === key ? 'page' : undefined} onClick={() => setTab(key)}>
+                  <button key={key} aria-current={current === key ? 'page' : undefined} onClick={() => { setError(''); setTab(key); }}>
                     <Icon size={18} aria-hidden="true" />{label}
                   </button>
                 ))}

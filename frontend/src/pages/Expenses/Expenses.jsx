@@ -42,7 +42,7 @@ export default function Expenses() {
     if (category) params.set('category_id', category);
     if (kindFilter) params.set('classification', kindFilter);
     if (term) params.set('q', term);
-    return api(`/expenses?${params}`).then(setData);
+    return api(`/expenses?${params}`).then((d) => { setData(d); setError(''); });
   };
   const { send, submit, error, setError, busy } = useSend(async () => { await load(); await loadOptions(); });
   const fail = (e) => setError(e.message);

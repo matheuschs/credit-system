@@ -31,11 +31,29 @@ export const purchasesRoutes = Router()
     res.json({ suppliers: suppliers.rows, products: products.rows });
   })
   .get('/', async (req, res) => {
+    const f = z.object({
+      from: z.string().date().optional(), to: z.string().date().optional(),
+      status: z.enum(['DRAFT', 'CONFIRMED', 'CANCELLED']).optional(),
+      supplier_id: id.optional(), q: z.string().trim().max(100).optional(),
+      page: z.coerce.number().int().min(1).max(100000).default(1),
+    }).parse(req.query);
+    const params = [];
+    const where = [];
+    const add = (sql, value) => { params.push(value); where.push(sql.replace('?', `$${params.length}`)); };
+    if (f.from) add('p.purchase_date >= ?', f.from);
+    if (f.to) add('p.purchase_date <= ?', f.to);
+    if (f.status) add('p.status = ?', f.status);
+    if (f.supplier_id) add('p.supplier_id = ?', f.supplier_id);
+    if (f.q) add("(p.id::text || ' ' || coalesce(s.name, '')) ILIKE ?", `%${f.q.replace(/[\\%_]/g, '\\$&')}%`);
+    const PAGE = 10;
+    params.push((f.page - 1) * PAGE);
     const { rows } = await pool.query(
-      `SELECT p.id, p.supplier_id, s.name AS supplier, to_char(p.purchase_date, 'YYYY-MM-DD') AS purchase_date, p.total_amount, p.status
-       FROM purchases p JOIN suppliers s ON s.id = p.supplier_id ORDER BY p.id DESC LIMIT 100`,
-    );
-    res.json(rows);
+      `SELECT p.id, p.supplier_id, s.name AS supplier, to_char(p.purchase_date, 'YYYY-MM-DD') AS purchase_date, p.total_amount, p.status,
+         count(*) OVER ()::int AS total_rows
+       FROM purchases p JOIN suppliers s ON s.id = p.supplier_id ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+       ORDER BY p.id DESC LIMIT ${PAGE} OFFSET $${params.length}`, params);
+    const count = rows[0]?.total_rows ?? 0;
+    res.json({ rows: rows.map((r) => { delete r.total_rows; return r; }), count, page_size: PAGE });
   })
   .get('/:id', async (req, res) => {
     const { rows } = await pool.query('SELECT product_id, quantity, unit_cost FROM purchase_items WHERE purchase_id = $1 ORDER BY id', [id.parse(req.params.id)]);

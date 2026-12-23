@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../services/api.js';
 import { useSend } from '../../hooks/useSend.js';
 import useDebounced from '../../hooks/useDebounced.js';
@@ -9,15 +9,15 @@ import Modal from '../../components/Modal.jsx';
 import PageHero from '../../components/PageHero.jsx';
 import Pager from '../../components/Pager.jsx';
 import Stat from '../../components/Stat.jsx';
-import { paginate } from '../../components/paginate.js';
+import { today } from '../../utils/dates.js';
 
 const STATUS = { DRAFT: 'Rascunho', CONFIRMED: 'Confirmada', CANCELLED: 'Cancelada' };
 const emptyItem = () => ({ product_id: '', quantity: 1, unit_cost: '' });
-const emptyForm = () => ({ id: null, supplier_id: '', purchase_date: new Date().toLocaleDateString('en-CA'), items: [emptyItem()] });
+const emptyForm = () => ({ id: null, supplier_id: '', purchase_date: today(), items: [emptyItem()] });
 
 export default function Purchases({ onNavigate }) {
   const [options, setOptions] = useState({ suppliers: [], products: [], methods: [] });
-  const [rows, setRows] = useState([]);
+  const [data, setData] = useState({ rows: [], count: 0, page_size: 10 });
   const [dashboard, setDashboard] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [selected, setSelected] = useState(null);
@@ -31,11 +31,19 @@ export default function Purchases({ onNavigate }) {
   const [page, setPage] = useState(1);
   const term = useDebounced(search.trim().toLowerCase());
 
-  const load = () => api('/purchases').then(setRows);
+  const load = () => {
+    const params = new URLSearchParams({ page });
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    if (status) params.set('status', status);
+    if (supplier) params.set('supplier_id', supplier);
+    if (term) params.set('q', term);
+    return api(`/purchases?${params}`).then((list) => { setData(list); setError(''); });
+  };
   const { send, error, setError, busy } = useSend(load);
   const fail = (e) => setError(e.message);
+  useEffect(() => { load().catch(fail); }, [from, to, status, supplier, term, page]);
   useEffect(() => {
-    load().catch(fail);
     Promise.all([api('/purchases/options'), api('/accounts/options')])
       .then(([a, b]) => setOptions({ ...a, methods: b.methods })).catch(fail);
   }, []);
@@ -45,16 +53,8 @@ export default function Purchases({ onNavigate }) {
   }, [from, to]);
   useEffect(() => { setPage(1); }, [term, status, supplier, from, to]);
 
-  const filtered = useMemo(() => rows.filter((r) => {
-    const day = String(r.purchase_date ?? '');
-    return (!term || String(r.id).includes(term) || String(r.supplier ?? '').toLowerCase().includes(term))
-      && (!status || r.status === status)
-      && (!supplier || String(r.supplier_id) === supplier)
-      && (!from || !to || (day >= from && day <= to));
-  }), [rows, term, status, supplier, from, to]);
-  const view = paginate(filtered, page);
   const goods = (dashboard?.spending ?? []).filter((s) => s.kind === 'GOODS').reduce((sum, s) => sum + Number(s.total), 0);
-  const average = filtered.length ? filtered.reduce((sum, r) => sum + Number(r.total_amount ?? 0), 0) / filtered.length : 0;
+  const average = data.rows.length ? data.rows.reduce((sum, r) => sum + Number(r.total_amount ?? 0), 0) / data.rows.length : 0;
 
   const setItem = (index, change) => setForm({ ...form, items: form.items.map((item, i) => (i === index ? { ...item, ...change } : item)) });
 
@@ -103,7 +103,7 @@ export default function Purchases({ onNavigate }) {
 
       <div className="stats">
         <Stat icon={Package} tone="violet" label="Comprado no período" value={brl(goods)} foot="Mercadorias que entraram na loja" />
-        <Stat icon={Receipt} tone="green" label="Notas confirmadas" value={filtered.filter((r) => r.status === 'CONFIRMED').length} foot="Compras efetivadas" />
+        <Stat icon={Receipt} tone="green" label="Notas confirmadas" value={data.rows.filter((r) => r.status === 'CONFIRMED').length} foot="Compras efetivadas nesta página" />
         <Stat icon={Wallet} tone="amber" label="Contas em aberto" value={brl(dashboard?.accounts?.open ?? 0)} foot="Inclui compras a prazo" />
         <Stat icon={Truck} tone="teal" label="Ticket médio" value={brl(average)} foot="Por nota nesta lista" />
       </div>
@@ -114,7 +114,7 @@ export default function Purchases({ onNavigate }) {
           <table>
             <thead><tr><th>Nº</th><th>Fornecedor</th><th>Data</th><th>Total</th><th>Situação</th><th>Ações</th></tr></thead>
             <tbody>
-              {view.rows.map((r) => (
+              {data.rows.map((r) => (
                 <tr key={r.id}>
                   <td>{r.id}</td>
                   <td><span className="desc"><span className="dash-icon sm violet"><Truck size={16} aria-hidden="true" /></span><strong>{r.supplier}</strong></span></td>
@@ -131,8 +131,8 @@ export default function Purchases({ onNavigate }) {
             </tbody>
           </table>
         </div>
-        {!view.rows.length && <div className="empty"><strong>Nenhuma nota encontrada</strong><span>Ajuste os filtros ou registre uma nova compra.</span></div>}
-        {view.count > 0 && <Pager page={view.page} count={view.count} size={view.size} shown={view.rows.length} noun="notas" onPage={setPage} />}
+        {!data.rows.length && <div className="empty"><strong>Nenhuma nota encontrada</strong><span>Ajuste os filtros ou registre uma nova compra.</span></div>}
+        {data.count > 0 && <Pager page={page} count={data.count} size={data.page_size} shown={data.rows.length} noun="notas" onPage={setPage} />}
       </section>
 
       <section className="card">

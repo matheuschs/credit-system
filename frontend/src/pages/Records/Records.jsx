@@ -24,6 +24,7 @@ export default function Records({ kind, me }) {
   const admin = me.role === 'ADMIN';
   const canWrite = admin || !adminWrites;
   const [rows, setRows] = useState([]);
+  const [count, setCount] = useState(0);
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim());
   const [situation, setSituation] = useState('');
@@ -41,7 +42,7 @@ export default function Records({ kind, me }) {
   useEffect(() => {
     let current = true; // ignora respostas de buscas antigas
     api(`/${kind}?q=${encodeURIComponent(term)}&page=${page}`)
-      .then((data) => current && setRows(data))
+      .then((data) => current && (setRows(data.rows), setCount(data.count), setError('')))
       .catch((e) => current && setError(e.message));
     return () => { current = false; };
   }, [kind, term, page, version]);
@@ -72,7 +73,6 @@ export default function Records({ kind, me }) {
     || (situation === 'active' ? row.active : !row.active)), [rows, situation]);
   const active = rows.filter((r) => r.active).length;
   const inactive = rows.length - active;
-  const count = (page - 1) * 50 + rows.length + (rows.length === 50 ? 1 : 0);
   const noun = kind === 'customers' ? 'clientes' : kind === 'suppliers' ? 'fornecedores' : 'produtos';
   const clear = () => { setSearch(''); setSituation(''); setPage(1); };
 
@@ -117,7 +117,7 @@ export default function Records({ kind, me }) {
           </table>
         </div>
         {!visible.length && <div className="empty"><strong>Nenhum registro nesta busca</strong><span>Ajuste os filtros ou cadastre um novo.</span></div>}
-        {rows.length > 0 && <Pager page={page} count={count} size={50} shown={visible.length} noun={noun} onPage={setPage} />}
+        {count > 0 && <Pager page={page} count={count} size={50} shown={visible.length} noun={noun} onPage={setPage} />}
       </section>
 
       {stock && (
@@ -129,7 +129,10 @@ export default function Records({ kind, me }) {
         <Modal title={editing ? `Editar ${editing[columns[0][0]] ?? editing[columns[1][0]]}` : newLabel} onClose={closeForm}>
           {formError && <p role="alert">{formError}</p>}
           <form key={editing?.id ?? 'new'} onSubmit={submit}>
-            {fields.map(([name, label, required]) => <Field key={name} name={name} label={label} required={required} value={editing?.[name]} />)}
+            {fields.map(([name, label, required]) => (
+              <Field key={name} name={name} label={label} required={required} value={editing?.[name]}
+                disabled={!admin && kind === 'customers' && name === 'cpf'} />
+            ))}
             {kind === 'products' && !editing && <Field name="initial_quantity" label="Estoque inicial (peças)" type="number" />}
             <div className="form-actions">
               <button disabled={busy}>Salvar</button>

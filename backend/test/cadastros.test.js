@@ -42,7 +42,7 @@ test('cadastros, permissões e estoque', async () => {
   const created = await (await call('/products', admin, product)).json();
   productId = created.id;
   assert.equal(created.stock_quantity, 3);
-  const [seen] = await (await call(`/products?q=${stamp}`, operator)).json();
+  const [seen] = (await (await call(`/products?q=${stamp}`, operator)).json()).rows;
   assert.equal(seen.cost_price, undefined);
 
   // tela de produtos: lista com filtros e resumo; o custo só aparece para o empresário

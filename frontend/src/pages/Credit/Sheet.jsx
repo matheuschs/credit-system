@@ -5,10 +5,10 @@ import ScoreRing from '../../components/ScoreRing.jsx';
 import { api } from '../../services/api.js';
 import { useSend } from '../../hooks/useSend.js';
 import { brl } from '../../components/MoneyFields.jsx';
+import { today } from '../../utils/dates.js';
 
 const cents = (v) => Math.round(Number(String(v ?? '').replace(',', '.')) * 100) || 0;
 const show = (d) => d.split('-').reverse().join('/');
-const today = () => new Date().toLocaleDateString('en-CA');
 
 function DueRow({ i, admin, patch, busy }) {
   const [date, setDate] = useState(i.due_date);
@@ -125,7 +125,11 @@ export default function Sheet({ customerId, me, methods, onChange }) {
   const [index, setIndex] = useState(0); // 0 = ficha mais recente
   const count = data?.sheets.length;
   useEffect(() => { setIndex(0); }, [count]);
-  async function load() { setData(await api(`/credit/customers/${customerId}`)); onChange(); }
+  async function load() {
+    setData(await api(`/credit/customers/${customerId}`));
+    setError('');
+    onChange();
+  }
   const { send, error, setError, busy } = useSend(load);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [customerId]);
 
@@ -158,7 +162,7 @@ export default function Sheet({ customerId, me, methods, onChange }) {
       {error && <p role="alert">{error}</p>}
       <form className="paper grid" key={`c${c.id}`} onSubmit={(e) => { e.preventDefault(); patch(`/customers/${c.id}`, Object.fromEntries(new FormData(e.target))); }}>
         {field('full_name', 'Nome', { required: true, maxLength: 150 })}
-        {field('cpf', 'CPF', { required: true })}
+        {field('cpf', 'CPF', { required: true, disabled: !admin })}
         {field('phone', 'Telefone')}
         {field('street', 'Rua')}
         {field('street_number', 'Nº')}
@@ -186,12 +190,15 @@ export default function Sheet({ customerId, me, methods, onChange }) {
       {admin && (
         <details>
           <summary>Nova ficha de crediário (venda avulsa)</summary>
-          <form className="grid" onSubmit={(e) => {
+          <form className="grid" onSubmit={async (e) => {
             e.preventDefault();
             const d = Object.fromEntries(new FormData(e.target));
             const body = { description: d.description, sold_on: d.sold_on, total: d.total, installments: d.installments, first_due_date: d.first_due_date };
             if (cents(d.down_amount)) body.down = { amount: d.down_amount, payment_method_id: d.method, paid_on: d.sold_on };
-            send(`/credit/customers/${customerId}/sheets`, body);
+            if (await send(`/credit/customers/${customerId}/sheets`, body)) {
+              e.target.reset();
+              e.target.closest('details').open = false;
+            }
           }}>
             <label>Objeto<input name="description" required maxLength="200" /></label>
             <label>Data da venda<input name="sold_on" type="date" max={today()} required defaultValue={today()} /></label>

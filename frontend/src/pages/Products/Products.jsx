@@ -39,6 +39,7 @@ export default function Products({ me }) {
     const params = new URLSearchParams({ status, stock, page });
     if (term) params.set('q', term);
     await Promise.all([api(`/products/list?${params}`).then(setData), api('/products/summary').then(setSummary)]);
+    setError('');
   }
   useEffect(() => { const t = setTimeout(() => { setTerm(search.trim()); setPage(1); }, 250); return () => clearTimeout(t); }, [search]);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [status, stock, term, page]);

@@ -38,7 +38,7 @@ test('compras: rascunho, confirmação, pagamento e cancelamento', async () => {
   const supplier = await (await call('/suppliers', { name: 'F' })).json();
   const product = await (await call('/products', { name: 'P', cost_price: '1', sale_price: '50' })).json();
   const { methods } = await get('/accounts/options');
-  const stock = async () => (await get('/products'))[0].stock_quantity;
+  const stock = async () => (await get('/products')).rows[0].stock_quantity;
   const draft = async () => (await call('/purchases', { supplier_id: supplier.id, purchase_date: '2026-12-14', items: [{ product_id: product.id, quantity: 4, unit_cost: '25' }] })).json();
 
   const term = await draft();

@@ -11,7 +11,7 @@ export default function Users({ me }) {
   const [error, setError] = useState('');
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = () => api('/users').then(setUsers).catch((e) => setError(e.message));
+  const load = () => api('/users').then((d) => { setUsers(d); setError(''); }).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
   const closeForm = () => { setCreating(false); setEditing(null); setFormError(''); };
 

@@ -17,6 +17,10 @@ export async function saveDraft(db, id, { items, ...data }, userId) {
   if (id) await lock(db, id, ['DRAFT']);
   const { rowCount } = await db.query('SELECT 1 FROM suppliers WHERE id = $1 AND active', [data.supplier_id]);
   if (!rowCount) throw new AppError(422, 'Fornecedor não encontrado ou inativo');
+  for (const item of items) {
+    const { rowCount: ok } = await db.query('SELECT 1 FROM products WHERE id = $1 AND active', [item.product_id]);
+    if (!ok) throw new AppError(422, 'Produto não encontrado ou inativo');
+  }
   const purchaseId = id ?? (await insert(db, 'purchases', { ...data, user_id: userId })).id;
   if (id) {
     await db.query('UPDATE purchases SET supplier_id = $2, purchase_date = $3 WHERE id = $1', [id, data.supplier_id, data.purchase_date]);

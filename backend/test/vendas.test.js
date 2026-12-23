@@ -44,7 +44,7 @@ test('vendas: desconto, formas de pagamento, cartão a receber e cancelamento', 
   const product = await (await call('/products', { name: 'P', cost_price: '10', sale_price: '50', initial_quantity: 5 })).json();
   const { methods } = await get('/sales/options');
   const [cash, , debit] = methods;
-  const stock = async () => (await get('/products'))[0].stock_quantity;
+  const stock = async () => (await get('/products')).rows[0].stock_quantity;
   const drawer = async () => (await get('/cash')).balances[0].balance;
   const body = { items: [{ product_id: product.id, quantity: 2 }], discount: '10' };
 
@@ -75,7 +75,7 @@ test('vendas: desconto, formas de pagamento, cartão a receber e cancelamento', 
   const empty = await (await call('/products', { name: 'Q', cost_price: '1', sale_price: '5' })).json();
   const blind = await (await call('/sales', { items: [{ product_id: empty.id, quantity: 2 }] })).json();
   assert.equal((await call(`/sales/${blind.id}/confirm`, { payments: [{ payment_method_id: cash.id, amount: '10' }] })).status, 201);
-  assert.equal((await get('/products?q=Q'))[0].stock_quantity, -2);
+  assert.equal((await get('/products?q=Q')).rows[0].stock_quantity, -2);
   assert.equal((await call('/stock/adjustments', { product_id: empty.id, quantity_delta: -1, reason: 'x' })).status, 422);
   assert.equal((await call('/stock/adjustments', { product_id: empty.id, quantity_delta: 5, reason: 'chegou' })).status, 201);
 
