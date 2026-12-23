@@ -102,8 +102,10 @@ function Card({ s, admin, methods, customerId, reason, send, patch, busy }) {
             <td><input inputMode="decimal" placeholder="0,00" value={entry.amount} onChange={(e) => setEntry({ ...entry, amount: e.target.value })} aria-label="Valor pago" /></td>
             <td />
             <td className="actions">
-              <select value={entry.method} onChange={(e) => setEntry({ ...entry, method: e.target.value })} aria-label="Forma de pagamento">{methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-              <button disabled={busy || !cents(entry.amount)} onClick={add}>Lançar</button>
+              <span className="add-actions">
+                <select value={entry.method} onChange={(e) => setEntry({ ...entry, method: e.target.value })} aria-label="Forma de pagamento">{methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+                <button disabled={busy || !cents(entry.amount)} onClick={add}>Lançar</button>
+              </span>
             </td>
           </tr>
         </tbody>
