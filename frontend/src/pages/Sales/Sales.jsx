@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api.js';
+import { asPage } from '../../services/list.js';
 import { useSend } from '../../hooks/useSend.js';
 import useDebounced from '../../hooks/useDebounced.js';
 import ScoreBadge from '../../components/ScoreBadge.jsx';
@@ -44,7 +45,7 @@ export default function Sales({ me }) {
     if (status) params.set('status', status);
     if (term) params.set('q', term);
     const [list, opts] = await Promise.all([api(`/sales?${params}`), api('/sales/options')]);
-    setData(list);
+    setData(asPage(list));
     setOptions(opts);
     setError('');
     if (admin) setReceivables(await api('/sales/receivables'));

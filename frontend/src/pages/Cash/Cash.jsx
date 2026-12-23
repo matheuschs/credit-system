@@ -37,7 +37,11 @@ export default function Cash() {
     if (place) params.set('place', place);
     if (direction) params.set('direction', direction);
     if (source) params.set('source', source);
-    return api(`/cash?${params}`).then((res) => { setData(res); setError(''); });
+    return api(`/cash?${params}`).then((res) => {
+      const history = Array.isArray(res?.history) ? res.history : [];
+      setData({ ...res, history, count: Number.isFinite(res?.count) ? res.count : history.length, page_size: res?.page_size ?? 10 });
+      setError('');
+    });
   };
   const { submit, send, error, setError, busy } = useSend(load);
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api.js';
+import { asPage } from '../../services/list.js';
 import { useSend } from '../../hooks/useSend.js';
 import useDebounced from '../../hooks/useDebounced.js';
 import { Method, Place, brl } from '../../components/MoneyFields.jsx';
@@ -38,7 +39,7 @@ export default function Purchases({ onNavigate }) {
     if (status) params.set('status', status);
     if (supplier) params.set('supplier_id', supplier);
     if (term) params.set('q', term);
-    return api(`/purchases?${params}`).then((list) => { setData(list); setError(''); });
+    return api(`/purchases?${params}`).then((list) => { setData(asPage(list)); setError(''); });
   };
   const { send, error, setError, busy } = useSend(load);
   const fail = (e) => setError(e.message);

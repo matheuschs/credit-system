@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Package, PauseCircle, Plus, Truck, UserRound } from 'lucide-react';
 import { api } from '../../services/api.js';
+import { asPage } from '../../services/list.js';
 import Field from '../../components/Field.jsx';
 import FiltersBar from '../../components/FiltersBar.jsx';
 import Modal from '../../components/Modal.jsx';
@@ -42,7 +43,13 @@ export default function Records({ kind, me }) {
   useEffect(() => {
     let current = true; // ignora respostas de buscas antigas
     api(`/${kind}?q=${encodeURIComponent(term)}&page=${page}`)
-      .then((data) => current && (setRows(data.rows), setCount(data.count), setError('')))
+      .then((res) => {
+        if (!current) return;
+        const data = asPage(res, 50);
+        setRows(data.rows);
+        setCount(data.count);
+        setError('');
+      })
       .catch((e) => current && setError(e.message));
     return () => { current = false; };
   }, [kind, term, page, version]);
