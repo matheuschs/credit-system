@@ -15,7 +15,10 @@ const itemsOf = async (db, id) => (await db.query('SELECT * FROM sale_items WHER
 
 export async function saveDraft(db, id, { items, customer_id, discount }, user) {
   const current = id ? await lock(db, id, ['DRAFT']) : null;
-  if (user.role !== 'ADMIN' && cents(discount) !== cents(current?.discount ?? 0)) throw forbidden();
+  if (user.role !== 'ADMIN') {
+    if (cents(discount) !== 0) throw forbidden();
+    if (current && String(current.user_id) !== String(user.id)) throw forbidden();
+  }
   if (customer_id) {
     const { rowCount } = await db.query('SELECT 1 FROM customers WHERE id = $1 AND active', [customer_id]);
     if (!rowCount) throw new AppError(422, 'Cliente não encontrado ou inativo');
@@ -47,8 +50,10 @@ async function toCash(db, payment, location, userId, saleId) {
   });
 }
 
-export async function confirm(db, id, { payments, plan }, userId) {
+export async function confirm(db, id, { payments, plan }, user) {
   const sale = await lock(db, id, ['DRAFT']);
+  if (user.role !== 'ADMIN' && String(sale.user_id) !== String(user.id)) throw forbidden();
+  const userId = user.id;
   const paid = payments.reduce((sum, p) => sum + cents(p.amount), 0);
   const financed = cents(sale.total_amount) - paid;
   if (!cents(sale.total_amount) || financed < 0) throw new AppError(422, 'Os pagamentos não podem passar do total da venda');
@@ -97,6 +102,7 @@ export async function receive(db, paymentId, amount, userId) {
 
 export async function cancel(db, id, { reason, return_stock, reverse_payments }, user) {
   const sale = await lock(db, id, ['DRAFT', 'CONFIRMED']);
+  if (sale.status === 'DRAFT' && user.role !== 'ADMIN' && String(sale.user_id) !== String(user.id)) throw forbidden();
   if (sale.status === 'CONFIRMED') {
     if (user.role !== 'ADMIN') throw forbidden();
     if (return_stock) {

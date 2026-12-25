@@ -82,5 +82,5 @@ export const salesRoutes = Router()
   })
   .post('/', idempotent((req, db) => service.saveDraft(db, null, draft.parse(req.body), req.user)))
   .post('/:id', idempotent((req, db) => service.saveDraft(db, id.parse(req.params.id), draft.parse(req.body), req.user)))
-  .post('/:id/confirm', idempotent((req, db) => service.confirm(db, id.parse(req.params.id), confirmation.parse(req.body), req.user.id)))
+  .post('/:id/confirm', idempotent((req, db) => service.confirm(db, id.parse(req.params.id), confirmation.parse(req.body), req.user)))
   .post('/:id/cancel', idempotent((req, db) => service.cancel(db, id.parse(req.params.id), cancellation.parse(req.body), req.user)));

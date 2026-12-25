@@ -21,8 +21,9 @@ export async function updateUser(id, data, actorId) {
   if (id === String(actorId) && (data.active === false || data.role === 'OPERATOR')) {
     throw new AppError(422, 'Você não pode inativar ou rebaixar o próprio usuário');
   }
+  const { rows: [current] } = await pool.query('SELECT email FROM users WHERE id = $1', [id]);
   const hash = data.password ? await bcrypt.hash(data.password, 12) : null;
-  const revoke = Boolean(hash) || data.active === false;
+  const revoke = Boolean(hash) || data.active === false || Boolean(data.email && data.email !== current?.email);
   const { rows } = await pool.query(
     `UPDATE users SET name = COALESCE($2, name), email = COALESCE($3, email), role = COALESCE($4, role),
        active = COALESCE($5, active), password_hash = COALESCE($6, password_hash),

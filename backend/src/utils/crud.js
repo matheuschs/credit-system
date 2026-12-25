@@ -5,9 +5,16 @@ import { AppError } from './AppError.js';
 import { id } from './fields.js';
 import { maskCpf } from './pii.js';
 
-// nomes de tabela e coluna vêm só do código (o zod descarta chaves desconhecidas)
+const IDENT = /^[a-z_][a-z0-9_]*$/;
+const ident = (name) => {
+  if (typeof name !== 'string' || !IDENT.test(name)) throw new Error('Identificador SQL inválido');
+  return name;
+};
+
+// valida identificadores antes de interpolar; valores continuam sempre parametrizados
 export async function insert(db, table, data) {
-  const keys = Object.keys(data).filter((k) => data[k] !== undefined);
+  ident(table);
+  const keys = Object.keys(data).filter((k) => data[k] !== undefined).map(ident);
   const { rows } = await db.query(
     `INSERT INTO ${table} (${keys.join()}) VALUES (${keys.map((_, i) => `$${i + 1}`).join()}) RETURNING *`,
     keys.map((k) => data[k]),
@@ -16,6 +23,8 @@ export async function insert(db, table, data) {
 }
 
 export function crud({ table, schema, nameColumn, searchColumns, adminSearchColumns = [], adminWrites = false, adminColumns = [], create }) {
+  ident(table); ident(nameColumn);
+  searchColumns.forEach(ident); adminSearchColumns.forEach(ident); adminColumns.forEach(ident);
   const router = Router().use(authenticate);
   const write = adminWrites ? [requireRole('ADMIN')] : [];
   const view = (row, user) => {
@@ -55,7 +64,7 @@ export function crud({ table, schema, nameColumn, searchColumns, adminSearchColu
       data.active = req.body.active;
     }
     if (req.user.role !== 'ADMIN') delete data.cpf;
-    const keys = Object.keys(data).filter((k) => data[k] !== undefined);
+    const keys = Object.keys(data).filter((k) => data[k] !== undefined).map(ident);
     if (!keys.length) throw new AppError(400, 'Nada para alterar');
     const { rows } = await pool.query(
       `UPDATE ${table} SET ${keys.map((k, i) => `${k} = $${i + 2}`).join()}, updated_at = now() WHERE id = $1 RETURNING *`,

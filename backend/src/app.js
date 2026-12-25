@@ -30,6 +30,15 @@ api
 
 export const app = express();
 if (env.TRUST_PROXY) app.set('trust proxy', 1);
+// defesa CSRF: rejeita escritas vindas de origem diferente da própria página ou de CORS_ORIGIN
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  if (origin && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) {
+    const own = `${req.protocol}://${req.get('host')}`;
+    if (origin !== own && origin !== env.CORS_ORIGIN) return res.status(403).json({ error: 'Origem não permitida' });
+  }
+  next();
+});
 app.use(helmet(), corsMiddleware, express.json({ limit: '100kb' }), api, Router().use('/api', api));
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 // em produção a própria API entrega as telas já compiladas (frontend/dist)
