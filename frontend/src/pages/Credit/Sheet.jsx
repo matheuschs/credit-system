@@ -6,6 +6,8 @@ import { api } from '../../services/api.js';
 import { useSend } from '../../hooks/useSend.js';
 import { brl } from '../../components/MoneyFields.jsx';
 import { today } from '../../utils/dates.js';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { opt } from '../../components/options.js';
 
 const cents = (v) => Math.round(Number(String(v ?? '').replace(',', '.')) * 100) || 0;
 const show = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10).split('-').reverse().join('/') : '—');
@@ -103,7 +105,8 @@ function Card({ s, admin, methods, customerId, reason, send, patch, busy }) {
             <td />
             <td className="actions">
               <span className="add-actions">
-                <select value={entry.method} onChange={(e) => setEntry({ ...entry, method: e.target.value })} aria-label="Forma de pagamento">{methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+                <SearchSelect value={entry.method} onChange={(e) => setEntry({ ...entry, method: e.target.value })}
+                  placeholder="Forma de pagamento" options={opt(methods)} />
                 <button disabled={busy || !cents(entry.amount)} onClick={add}>Lançar</button>
               </span>
             </td>
@@ -206,7 +209,7 @@ export default function Sheet({ customerId, me, methods, onChange }) {
             <label>Data da venda<input name="sold_on" type="date" max={today()} required defaultValue={today()} /></label>
             <label>Valor total<input name="total" inputMode="decimal" required /></label>
             <label>Entrada já paga (opcional)<input name="down_amount" inputMode="decimal" /></label>
-            <label>Forma da entrada<select name="method">{methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+            <label>Forma da entrada<SearchSelect name="method" defaultValue={methods[0]?.id} options={opt(methods)} /></label>
             <label>Número de parcelas<input name="installments" type="number" min="1" max="60" defaultValue="1" required /></label>
             <label>Primeiro vencimento<input name="first_due_date" type="date" required /></label>
             <div className="form-actions"><button disabled={blocked}>Criar ficha</button></div>
@@ -242,7 +245,7 @@ export default function Sheet({ customerId, me, methods, onChange }) {
               </fieldset>
             ))}
             <label>Valor recebido<input name="amount" inputMode="decimal" required /></label>
-            <label>Forma<select name="method">{methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+            <label>Forma<SearchSelect name="method" defaultValue={methods[0]?.id} options={opt(methods)} /></label>
             <button disabled={blocked}>Receber</button>
           </form>
         </details>

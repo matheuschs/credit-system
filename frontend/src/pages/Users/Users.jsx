@@ -3,6 +3,8 @@ import { Plus } from 'lucide-react';
 import { api } from '../../services/api.js';
 import Modal from '../../components/Modal.jsx';
 import PageHead from '../../components/PageHead.jsx';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { pairs } from '../../components/options.js';
 
 export default function Users({ me }) {
   const [users, setUsers] = useState([]);
@@ -67,12 +69,11 @@ export default function Users({ me }) {
             <label>Nome<input name="name" required maxLength="120" defaultValue={editing?.name} /></label>
             <label>E-mail<input name="email" type="email" required defaultValue={editing?.email} /></label>
             <label>{editing ? 'Nova senha (em branco mantém a atual)' : 'Senha inicial'}
-              <input name="password" type="password" minLength="8" autoComplete="new-password" required={!editing} />
+              <input name="password" type="password" minLength="12" autoComplete="new-password" required={!editing} />
             </label>
             <label>Perfil
-              <select name="role" defaultValue={editing?.role ?? 'OPERATOR'}>
-                <option value="OPERATOR">Funcionário</option><option value="ADMIN">Empresário</option>
-              </select>
+              <SearchSelect name="role" defaultValue={editing?.role ?? 'OPERATOR'}
+                options={pairs({ OPERATOR: 'Funcionário', ADMIN: 'Empresário' })} />
             </label>
             <div className="form-actions">
               <button disabled={busy}>{editing ? 'Salvar alterações' : 'Cadastrar usuário'}</button>

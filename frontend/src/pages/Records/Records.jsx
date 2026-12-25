@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Package, PauseCircle, Plus, Truck, UserRound } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { asPage } from '../../services/list.js';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { pairs } from '../../components/options.js';
 import Field from '../../components/Field.jsx';
 import FiltersBar from '../../components/FiltersBar.jsx';
 import Modal from '../../components/Modal.jsx';
@@ -98,9 +100,8 @@ export default function Records({ kind, me }) {
 
       <FiltersBar search={search} onSearch={setSearch} placeholder={`Buscar ${noun}…`} srLabel={`Buscar em ${title}`} onClear={clear}>
         <label>Situação
-          <select value={situation} onChange={(e) => setSituation(e.target.value)}>
-            <option value="">Todos</option><option value="active">Ativos</option><option value="inactive">Inativos</option>
-          </select>
+          <SearchSelect value={situation} onChange={(e) => setSituation(e.target.value)}
+            placeholder="Todos" clearLabel="Todos" options={pairs({ active: 'Ativos', inactive: 'Inativos' })} />
         </label>
       </FiltersBar>
 

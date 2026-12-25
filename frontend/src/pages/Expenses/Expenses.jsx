@@ -9,6 +9,8 @@ import Pager from '../../components/Pager.jsx';
 import Stat from '../../components/Stat.jsx';
 import { Method, Place, brl } from '../../components/MoneyFields.jsx';
 import { iconFor, toneFor } from '../../components/category.js';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { opt, pairs } from '../../components/options.js';
 
 const CLASSES = { BUSINESS: 'Loja', PERSONAL: 'Pessoal' };
 const PRESETS = [['month', 'Este mês'], ['last', 'Mês passado'], ['3m', 'Últimos 3 meses'], ['12m', 'Últimos 12 meses'], ['custom', 'Escolher datas']];
@@ -74,7 +76,7 @@ export default function Expenses() {
           <Search size={18} aria-hidden="true" /><input type="search" placeholder="Buscar em gastos…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <label>Período
-          <select value={preset} onChange={(e) => pick(e.target.value)}>{PRESETS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <SearchSelect value={preset} onChange={(e) => pick(e.target.value)} options={pairs(Object.fromEntries(PRESETS))} />
         </label>
         {preset === 'custom' && (
           <>
@@ -83,15 +85,13 @@ export default function Expenses() {
           </>
         )}
         <label>Categoria
-          <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
-            <option value="">Todas</option>
-            {options.categories.map((c) => <option key={c.id} value={c.id}>{c.name} ({CLASSES[c.classification]})</option>)}
-          </select>
+          <SearchSelect value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}
+            placeholder="Todas" clearLabel="Todas" searchPlaceholder="Buscar categoria…"
+            options={opt(options.categories, (c) => `${c.name} (${CLASSES[c.classification]})`, 'name')} />
         </label>
         <label>De quem é
-          <select value={kindFilter} onChange={(e) => { setKindFilter(e.target.value); setPage(1); }}>
-            <option value="">Todos</option>{Object.entries(CLASSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <SearchSelect value={kindFilter} onChange={(e) => { setKindFilter(e.target.value); setPage(1); }}
+            placeholder="Todos" clearLabel="Todos" options={pairs(CLASSES)} />
         </label>
         <button type="button" className="clear" onClick={clear}>Limpar filtros</button>
       </div>
@@ -152,8 +152,9 @@ export default function Expenses() {
           {error && <p role="alert">{error}</p>}
           <form onSubmit={submit('/expenses', undefined, close)}>
             <label>Descrição<input name="description" required maxLength="190" /></label>
-            <label>De quem é<select name="classification" value={kind} onChange={(e) => setKind(e.target.value)}>{Object.entries(CLASSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <label>Categoria<select name="category_id">{options.categories.filter((c) => c.classification === kind).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <label>De quem é<SearchSelect name="classification" value={kind} onChange={(e) => setKind(e.target.value)} options={pairs(CLASSES)} /></label>
+            <label>Categoria<SearchSelect name="category_id" required searchPlaceholder="Buscar categoria…"
+              options={opt(options.categories.filter((c) => c.classification === kind))} /></label>
             <label>Valor<input name="amount" inputMode="decimal" required /></label>
             <Method methods={options.methods} />
             <Place />
@@ -165,7 +166,7 @@ export default function Expenses() {
         <Modal title="Nova categoria" onClose={close}>
           {error && <p role="alert">{error}</p>}
           <form onSubmit={submit('/expenses/categories', undefined, close)}>
-            <label>De quem é<select name="classification" value={kind} onChange={(e) => setKind(e.target.value)}>{Object.entries(CLASSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label>De quem é<SearchSelect name="classification" value={kind} onChange={(e) => setKind(e.target.value)} options={pairs(CLASSES)} /></label>
             <label>Nome<input name="name" required maxLength="60" /></label>
             <div className="form-actions"><button disabled={busy}>Criar categoria</button><button type="button" onClick={close}>Cancelar</button></div>
           </form>

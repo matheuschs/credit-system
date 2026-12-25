@@ -10,6 +10,8 @@ import Pager from '../../components/Pager.jsx';
 import Stat from '../../components/Stat.jsx';
 import { Method, Place, brl, places } from '../../components/MoneyFields.jsx';
 import { dateTimeBR } from '../../utils/dates.js';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { pairs } from '../../components/options.js';
 
 const SOURCE = { MANUAL: 'Manual', PAYMENT: 'Recebimento', OPENING: 'Abertura', EXPENSE: 'Gasto', ACCOUNT_PAYMENT: 'Conta paga' };
 
@@ -88,19 +90,16 @@ export default function Cash() {
       <FiltersBar search={search} onSearch={setSearch} placeholder="Buscar lançamento…" srLabel="Buscar em caixa"
         preset={preset} onPreset={pick} dates={[from, to]} onDates={setDates} onClear={clear}>
         <label>Local
-          <select value={place} onChange={(e) => setPlace(e.target.value)}>
-            <option value="">Todos</option>{Object.entries(places).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <SearchSelect value={place} onChange={(e) => setPlace(e.target.value)}
+            placeholder="Todos" clearLabel="Todos" options={pairs(places)} />
         </label>
         <label>Direção
-          <select value={direction} onChange={(e) => setDirection(e.target.value)}>
-            <option value="">Todas</option><option value="IN">Entradas</option><option value="OUT">Saídas</option>
-          </select>
+          <SearchSelect value={direction} onChange={(e) => setDirection(e.target.value)}
+            placeholder="Todas" clearLabel="Todas" options={pairs({ IN: 'Entradas', OUT: 'Saídas' })} />
         </label>
         <label>Origem
-          <select value={source} onChange={(e) => setSource(e.target.value)}>
-            <option value="">Todas</option>{Object.entries(SOURCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <SearchSelect value={source} onChange={(e) => setSource(e.target.value)}
+            placeholder="Todas" clearLabel="Todas" options={pairs(SOURCE)} />
         </label>
       </FiltersBar>
 
@@ -151,7 +150,7 @@ export default function Cash() {
           {error && <p role="alert">{error}</p>}
           <p>Para entradas e retiradas avulsas. Contas são pagas na tela Contas.</p>
           <form onSubmit={submit('/cash/manual', undefined, () => setManual(false))}>
-            <label>Tipo<select name="direction"><option value="IN">Entrada</option><option value="OUT">Saída</option></select></label>
+            <label>Tipo<SearchSelect name="direction" defaultValue="IN" options={pairs({ IN: 'Entrada', OUT: 'Saída' })} /></label>
             <label>Valor<input name="amount" inputMode="decimal" required /></label>
             <label>Descrição<input name="description" required maxLength="200" /></label>
             <Place />

@@ -13,6 +13,8 @@ import { plusDays } from '../../utils/dates.js';
 import { brl } from '../../components/MoneyFields.jsx';
 import { CreditCard, Plus, Receipt, ShoppingCart, TrendingUp, UserRound } from 'lucide-react';
 import Modal from '../../components/Modal.jsx';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { opt, pairs } from '../../components/options.js';
 
 const STATUS = { DRAFT: 'Rascunho', CONFIRMED: 'Confirmada', CANCELLED: 'Cancelada' };
 const cents = (v) => Math.round(Number(String(v ?? '').replace(',', '.')) * 100) || 0;
@@ -119,9 +121,8 @@ export default function Sales({ me }) {
       <FiltersBar search={search} onSearch={setSearch} placeholder="Buscar venda ou cliente…" srLabel="Buscar em vendas"
         preset={preset} onPreset={pick} dates={[from, to]} onDates={setDates} onClear={clear}>
         <label>Situação
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">Todas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <SearchSelect value={status} onChange={(e) => setStatus(e.target.value)}
+            placeholder="Todas" clearLabel="Todas" options={pairs(STATUS)} />
         </label>
       </FiltersBar>
 
@@ -173,7 +174,7 @@ export default function Sales({ me }) {
                 {payments.map((p, i) => (
                   <fieldset key={i}>
                     <legend>Pagamento {i + 1}</legend>
-                    <label>Forma<select value={p.payment_method_id} onChange={(e) => setPayment(i, { payment_method_id: e.target.value })}>{options.methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+                    <label>Forma<SearchSelect value={p.payment_method_id} onChange={(e) => setPayment(i, { payment_method_id: e.target.value })} options={opt(options.methods)} /></label>
                     <label>Quanto o cliente está pagando agora<input inputMode="decimal" placeholder="0,00" value={p.amount} onChange={(e) => setPayment(i, { amount: e.target.value })} /></label>
                     {remaining > 0 && <button type="button" onClick={() => setPayment(i, { amount: ((cents(p.amount) + remaining) / 100).toFixed(2) })}>Pagar tudo</button>}
                     {payments.length > 1 && <button type="button" onClick={() => setPayments(payments.filter((_, n) => n !== i))}>Remover</button>}
@@ -234,18 +235,18 @@ export default function Sales({ me }) {
           {error && <p role="alert">{error}</p>}
           <form onSubmit={save}>
             <label>Cliente (opcional)
-              <select value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}>
-                <option value="">Não identificado</option>{options.customers.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.cpf})</option>)}
-              </select>
+              <SearchSelect name="customer_id" value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}
+                placeholder="Não identificado" clearLabel="Não identificado" searchPlaceholder="Buscar cliente por nome ou CPF…"
+                options={opt(options.customers, (c) => `${c.full_name} (${c.cpf})`, (c) => `${c.full_name} ${c.cpf}`)} />
             </label>
             {form.items.map((item, i) => (
               <fieldset key={i}>
                 <legend>Item {i + 1}</legend>
                 <label>Produto
-                  <select required value={item.product_id} onChange={(e) => change(i, { product_id: e.target.value })}>
-                    <option value="">Escolha</option>
-                    {options.products.map((p) => <option key={p.id} value={p.id}>{p.name}, {brl(p.sale_price)} ({p.stock_quantity > 0 ? `${p.stock_quantity} em estoque` : 'sem estoque'})</option>)}
-                  </select>
+                  <SearchSelect name="product_id" required value={item.product_id}
+                    onChange={(e) => change(i, { product_id: e.target.value })}
+                    placeholder="Escolha o produto" searchPlaceholder="Buscar produto por nome ou código…"
+                    options={opt(options.products, (p) => `${p.name}, ${brl(p.sale_price)} (${p.stock_quantity > 0 ? `${p.stock_quantity} em estoque` : 'sem estoque'})`, (p) => p.name)} />
                 </label>
                 <label>Peças<input type="number" min="1" required value={item.quantity} onChange={(e) => change(i, { quantity: e.target.value })} /></label>
                 {(() => {

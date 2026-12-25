@@ -9,6 +9,8 @@ import Stat from '../../components/Stat.jsx';
 import StockPanel from '../../components/StockPanel.jsx';
 import { brl } from '../../components/MoneyFields.jsx';
 import { toneFor } from '../../components/category.js';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { pairs } from '../../components/options.js';
 
 const LOW = 3;
 
@@ -79,7 +81,8 @@ export default function Products({ me }) {
           <Search size={18} aria-hidden="true" /><input type="search" placeholder="Buscar por nome ou código…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <label>Situação
-          <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="active">Ativos</option><option value="inactive">Inativos</option><option value="all">Todos</option></select>
+          <SearchSelect value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}
+            options={pairs({ active: 'Ativos', inactive: 'Inativos', all: 'Todos' })} />
         </label>
       </div>
       {chips && (

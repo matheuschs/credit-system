@@ -10,6 +10,8 @@ import Modal from '../../components/Modal.jsx';
 import PageHero from '../../components/PageHero.jsx';
 import Pager from '../../components/Pager.jsx';
 import Stat from '../../components/Stat.jsx';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { opt, pairs } from '../../components/options.js';
 import { today } from '../../utils/dates.js';
 
 const STATUS = { DRAFT: 'Rascunho', CONFIRMED: 'Confirmada', CANCELLED: 'Cancelada' };
@@ -91,14 +93,13 @@ export default function Purchases({ onNavigate }) {
       <FiltersBar search={search} onSearch={setSearch} placeholder="Buscar nota ou fornecedor…" srLabel="Buscar em mercadorias"
         preset={preset} onPreset={pick} dates={[from, to]} onDates={setDates} onClear={clear}>
         <label>Fornecedor
-          <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
-            <option value="">Todos</option>{options.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          <SearchSelect value={supplier} onChange={(e) => setSupplier(e.target.value)}
+            placeholder="Todos" clearLabel="Todos" searchPlaceholder="Buscar fornecedor…"
+            options={opt(options.suppliers)} />
         </label>
         <label>Situação
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">Todas</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <SearchSelect value={status} onChange={(e) => setStatus(e.target.value)}
+            placeholder="Todas" clearLabel="Todas" options={pairs(STATUS)} />
         </label>
       </FiltersBar>
 
@@ -149,9 +150,8 @@ export default function Purchases({ onNavigate }) {
             {selected.action === 'cancel' ? <label>Motivo<input name="reason" required maxLength="150" /></label> : (
               <>
                 <label>Pagamento
-                  <select name="mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-                    <option value="CASH">À vista (sai do caixa agora)</option><option value="TERM">A prazo ou parcelado</option>
-                  </select>
+                  <SearchSelect name="mode" value={mode} onChange={(e) => setMode(e.target.value)}
+                    options={pairs({ CASH: 'À vista (sai do caixa agora)', TERM: 'A prazo ou parcelado' })} />
                 </label>
                 {mode === 'CASH' ? <><Method methods={options.methods} /><Place /></> : (
                   <>
@@ -172,18 +172,20 @@ export default function Purchases({ onNavigate }) {
           {error && <p role="alert">{error}</p>}
           <form onSubmit={save}>
             <label>Fornecedor
-              <select required value={form.supplier_id} onChange={(e) => setForm({ ...form, supplier_id: e.target.value })}>
-                <option value="">Escolha</option>{options.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              <SearchSelect name="supplier_id" required value={form.supplier_id}
+                onChange={(e) => setForm({ ...form, supplier_id: e.target.value })}
+                placeholder="Escolha o fornecedor" searchPlaceholder="Buscar fornecedor…"
+                options={opt(options.suppliers, 'name', 'document')} />
             </label>
             <label>Data<input type="date" required value={form.purchase_date} onChange={(e) => setForm({ ...form, purchase_date: e.target.value })} /></label>
             {form.items.map((item, i) => (
               <fieldset key={i}>
                 <legend>Item {i + 1}</legend>
                 <label>Produto
-                  <select required value={item.product_id} onChange={(e) => setItem(i, { product_id: e.target.value, unit_cost: options.products.find((p) => p.id === e.target.value)?.cost_price ?? '' })}>
-                    <option value="">Escolha</option>{options.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
+                  <SearchSelect name="product_id" required value={item.product_id}
+                    onChange={(e) => setItem(i, { product_id: e.target.value, unit_cost: options.products.find((p) => p.id === e.target.value)?.cost_price ?? '' })}
+                    placeholder="Escolha o produto" searchPlaceholder="Buscar produto…"
+                    options={opt(options.products, (p) => `${p.name} (custo ${brl(p.cost_price)})`, 'name')} />
                 </label>
                 <label>Peças<input type="number" min="1" required value={item.quantity} onChange={(e) => setItem(i, { quantity: e.target.value })} /></label>
                 <label>Custo por peça<input inputMode="decimal" required value={item.unit_cost} onChange={(e) => setItem(i, { unit_cost: e.target.value })} /></label>

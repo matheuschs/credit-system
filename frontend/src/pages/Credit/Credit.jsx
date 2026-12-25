@@ -11,6 +11,8 @@ import { AlertTriangle, CalendarClock, HandCoins, Search, Users } from 'lucide-r
 import ScoreRing from '../../components/ScoreRing.jsx';
 import Modal from '../../components/Modal.jsx';
 import Sheet from './Sheet.jsx';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { opt, pairs } from '../../components/options.js';
 
 export default function Credit({ me }) {
   const [debtors, setDebtors] = useState([]);
@@ -68,14 +70,12 @@ export default function Credit({ me }) {
 
       <FiltersBar search={search} onSearch={setSearch} placeholder="Buscar cliente ou CPF…" srLabel="Buscar em crediário" onClear={clear}>
         <label>Situação
-          <select value={situation} onChange={(e) => setSituation(e.target.value)}>
-            <option value="">Todos</option><option value="overdue">Com atraso</option><option value="ontime">Em dia</option>
-          </select>
+          <SearchSelect value={situation} onChange={(e) => setSituation(e.target.value)}
+            placeholder="Todos" clearLabel="Todos" options={pairs({ overdue: 'Com atraso', ontime: 'Em dia' })} />
         </label>
         <label>Ordenar por
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            <option value="overdue">Maior atraso</option><option value="debt">Maior dívida</option><option value="name">Nome</option>
-          </select>
+          <SearchSelect value={sort} onChange={(e) => setSort(e.target.value)}
+            options={pairs({ overdue: 'Maior atraso', debt: 'Maior dívida', name: 'Nome' })} />
         </label>
       </FiltersBar>
 
@@ -103,10 +103,9 @@ export default function Credit({ me }) {
         <Modal title="Abrir ficha de cliente" onClose={() => setPicking(false)}>
           <form onSubmit={(e) => { e.preventDefault(); const c = customers.find((x) => x.id === new FormData(e.target).get('customer')); if (c) { setPicking(false); setOpen(c); } }}>
             <label>Cliente
-              <select name="customer" required defaultValue="">
-                <option value="" disabled>Escolha o cliente</option>
-                {customers.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.cpf})</option>)}
-              </select>
+              <SearchSelect name="customer" required placeholder="Escolha o cliente"
+                searchPlaceholder="Buscar cliente por nome ou CPF…"
+                options={opt(customers, (c) => `${c.full_name} (${c.cpf})`, (c) => `${c.full_name} ${c.cpf}`)} />
             </label>
             <div className="form-actions"><button>Abrir ficha</button><button type="button" onClick={() => setPicking(false)}>Cancelar</button></div>
           </form>

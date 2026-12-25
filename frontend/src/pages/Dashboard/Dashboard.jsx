@@ -5,6 +5,8 @@ import { brl } from '../../components/MoneyFields.jsx';
 import Delta from '../../components/Delta.jsx';
 import LineChart from '../../components/LineChart.jsx';
 import ScoreRing from '../../components/ScoreRing.jsx';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { pairs } from '../../components/options.js';
 
 const iso = (d) => d.toLocaleDateString('en-CA');
 function range(preset) {
@@ -76,7 +78,7 @@ export default function Dashboard({ onNavigate }) {
         </div>
         <div className="head-actions period">
           <label>Período
-            <select value={preset} onChange={(e) => pick(e.target.value)}>{PRESETS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+            <SearchSelect value={preset} onChange={(e) => pick(e.target.value)} options={pairs(Object.fromEntries(PRESETS))} />
           </label>
           {preset === 'custom' && (
             <>

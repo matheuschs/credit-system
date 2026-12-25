@@ -6,6 +6,8 @@ import Modal from '../../components/Modal.jsx';
 import PageHero from '../../components/PageHero.jsx';
 import Pager from '../../components/Pager.jsx';
 import Stat from '../../components/Stat.jsx';
+import SearchSelect from '../../components/SearchSelect.jsx';
+import { opt, pairs } from '../../components/options.js';
 import { Method, Place, brl } from '../../components/MoneyFields.jsx';
 import { iconFor, toneFor } from '../../components/category.js';
 
@@ -92,17 +94,17 @@ export default function Accounts() {
           <Search size={18} aria-hidden="true" /><input type="search" placeholder="Buscar em contas…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <label>Situação
-          <select value={filter} onChange={change(setFilter)}><option value="open">A pagar</option><option value="paid">Pagas</option><option value="all">Todas</option></select>
+          <SearchSelect value={filter} onChange={(e) => change(setFilter)(e)}
+            options={pairs({ open: 'A pagar', paid: 'Pagas', all: 'Todas' })} />
         </label>
         <label>Categoria
-          <select value={category} onChange={change(setCategory)}>
-            <option value="">Todas</option>{options.categories.map((c) => <option key={c.id} value={c.id}>{c.name} ({CLASSES[c.classification]})</option>)}
-          </select>
+          <SearchSelect value={category} onChange={(e) => change(setCategory)(e)}
+            placeholder="Todas" clearLabel="Todas" searchPlaceholder="Buscar categoria…"
+            options={opt(options.categories, (c) => `${c.name} (${CLASSES[c.classification]})`, 'name')} />
         </label>
         <label>De quem é
-          <select value={kindFilter} onChange={change(setKindFilter)}>
-            <option value="">Todos</option>{Object.entries(CLASSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <SearchSelect value={kindFilter} onChange={(e) => change(setKindFilter)(e)}
+            placeholder="Todos" clearLabel="Todos" options={pairs(CLASSES)} />
         </label>
         <button type="button" className="clear" onClick={clear}>Limpar filtros</button>
       </div>
@@ -214,9 +216,11 @@ export default function Accounts() {
           {error && <p role="alert">{error}</p>}
           <form onSubmit={submit('/accounts', undefined, () => setCreating(false))}>
             <label>Descrição<input name="description" required maxLength="190" /></label>
-            <label>De quem é<select name="classification" value={kind} onChange={(e) => setKind(e.target.value)}><option value="BUSINESS">Loja</option><option value="PERSONAL">Pessoal</option></select></label>
-            <label>Categoria<select name="category_id">{options.categories.filter((c) => c.classification === kind).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            <label>Fornecedor (opcional)<select name="supplier_id"><option value="">Nenhum</option>{options.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <label>De quem é<SearchSelect name="classification" value={kind} onChange={(e) => setKind(e.target.value)} options={pairs(CLASSES)} /></label>
+            <label>Categoria<SearchSelect name="category_id" required searchPlaceholder="Buscar categoria…"
+              options={opt(options.categories.filter((c) => c.classification === kind))} /></label>
+            <label>Fornecedor (opcional)<SearchSelect name="supplier_id" placeholder="Nenhum" clearLabel="Nenhum"
+              searchPlaceholder="Buscar fornecedor…" options={opt(options.suppliers)} /></label>
             <label>Valor de cada parcela<input name="amount" inputMode="decimal" required /></label>
             <label>Primeiro vencimento<input name="due_date" type="date" required /></label>
             <label>Número de parcelas mensais<input name="installments" type="number" min="1" max="360" defaultValue="1" required /></label>

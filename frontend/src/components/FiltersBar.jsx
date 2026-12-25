@@ -1,4 +1,6 @@
 import { Search } from 'lucide-react';
+import SearchSelect from './SearchSelect.jsx';
+import { pairs } from './options.js';
 
 export const PRESETS = [['month', 'Este mês'], ['last', 'Mês passado'], ['3m', 'Últimos 3 meses'], ['12m', 'Últimos 12 meses'], ['custom', 'Escolher datas']];
 export const iso = (d) => d.toLocaleDateString('en-CA');
@@ -20,9 +22,7 @@ export default function FiltersBar({ search, onSearch, placeholder, srLabel, pre
       {preset && (
         <>
           <label>Período
-            <select value={preset} onChange={(e) => onPreset(e.target.value)}>
-              {PRESETS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            <SearchSelect value={preset} onChange={(e) => onPreset(e.target.value)} options={pairs(Object.fromEntries(PRESETS))} />
           </label>
           {preset === 'custom' && (
             <>
