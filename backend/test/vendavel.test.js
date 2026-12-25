@@ -104,6 +104,29 @@ test('B6: origem externa é rejeitada em requisições de escrita', async () => 
   assert.equal(same.status, 201);
 });
 
+test('B6: preview da Vercel atrás de proxy é permitida, origem estranha não', async () => {
+  const { env } = await import('../src/config/env.js');
+  const prev = env.TRUST_PROXY;
+  env.TRUST_PROXY = true;
+  try {
+    const host = 'credario-khsjj5uhd-elo-f4d1.vercel.app';
+    const ok = await call('/sales', {
+      cookie: ctx.admin,
+      headers: { Origin: `https://${host}`, 'x-vercel-forwarded-host': host, 'x-forwarded-proto': 'https' },
+      body: { discount: '0', items: [{ product_id: String(ctx.product.id), quantity: 1 }] },
+    });
+    assert.equal(ok.status, 201, 'preview legitima atrás do proxy Vercel deve funcionar');
+    const bad = await call('/sales', {
+      cookie: ctx.admin,
+      headers: { Origin: 'https://atacante.example', 'x-vercel-forwarded-host': host, 'x-forwarded-proto': 'https' },
+      body: { discount: '0', items: [{ product_id: String(ctx.product.id), quantity: 1 }] },
+    });
+    assert.equal(bad.status, 403);
+  } finally {
+    env.TRUST_PROXY = prev;
+  }
+});
+
 test('B1, B4, B7, B10, B15: identificadores, cookie __Host-, CSP, ignore e scripts', () => {
   const crud = readFileSync(new URL('../src/utils/crud.js', import.meta.url), 'utf8');
   assert.match(crud, /IDENT|escapeIdentifier|\[a-z_\]/, 'crud deve validar identificadores SQL');

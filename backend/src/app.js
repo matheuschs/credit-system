@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { isAllowedOrigin } from './utils/origin.js';
 import express, { Router } from 'express';
 import helmet from 'helmet';
 import { corsMiddleware } from './config/cors.js';
@@ -33,9 +34,8 @@ if (env.TRUST_PROXY) app.set('trust proxy', 1);
 // defesa CSRF: rejeita escritas vindas de origem diferente da própria página ou de CORS_ORIGIN
 app.use((req, res, next) => {
   const origin = req.get('Origin');
-  if (origin && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) {
-    const own = `${req.protocol}://${req.get('host')}`;
-    if (origin !== own && origin !== env.CORS_ORIGIN) return res.status(403).json({ error: 'Origem não permitida' });
+  if (origin && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) && !isAllowedOrigin(req, origin)) {
+    return res.status(403).json({ error: 'Origem não permitida' });
   }
   next();
 });
