@@ -183,7 +183,7 @@ export default function ImportFichaModal({ onClose, onDone }) {
     setErrors([]);
     try {
       const image = await croppedImage();
-      const result = await api('/credit/import/analyze', { method: 'POST', body: image, key: uuid() });
+      const result = await api('/credit/import/analyze', { method: 'POST', body: image, key: uuid(), retry: true });
       setData(result);
       setErrors(result.errors ?? []);
     } catch (e) {

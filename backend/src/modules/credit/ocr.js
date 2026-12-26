@@ -29,7 +29,7 @@ async function prepareVariants(buffer) {
   const height = meta.height ?? 0;
   if (width < 40 || height < 40) throw new AppError(400, 'Imagem muito pequena para leitura');
 
-  const factor = Math.min(3, Math.max(2, 2200 / Math.max(width, height)));
+  const factor = Math.min(3, Math.max(1, 1600 / Math.max(width, height)));
   const up = base.clone()
     .resize({ width: Math.round(width * factor), height: Math.round(height * factor), kernel: 'lanczos3' })
     .grayscale()
@@ -45,7 +45,7 @@ async function prepareVariants(buffer) {
     const t = await up.clone().trim({ threshold: 28 }).toBuffer({ resolveWithObject: true });
     const ratio = (t.info.width * t.info.height) / (width * height * factor * factor);
     if (ratio > 0.05 && ratio < 0.92) {
-      const zoom = Math.min(3, 2400 / Math.max(t.info.width, t.info.height));
+      const zoom = Math.min(2, 1800 / Math.max(t.info.width, t.info.height));
       trimmed = await sharp(t.data)
         .resize({ width: Math.round(t.info.width * zoom), height: Math.round(t.info.height * zoom), kernel: 'lanczos3' })
         .png().toBuffer();
@@ -53,10 +53,9 @@ async function prepareVariants(buffer) {
   } catch { /* foto sem borda uniforme: usa a imagem inteira */ }
 
   return [
-    ...(trimmed ? [{ image: trimmed, psm: PSM.AUTO, langs: 'por+eng', rotateAuto: true }] : []),
-    { image: clean, psm: PSM.AUTO, langs: 'por+eng', rotateAuto: true },
-    { image: binary, psm: PSM.SINGLE_BLOCK, langs: 'por+eng' },
-    { image: clean, psm: PSM.SPARSE_TEXT, langs: 'por' },
+    { image: clean, psm: PSM.SPARSE_TEXT, langs: env.OCR_LANG },
+    { image: binary, psm: PSM.SINGLE_BLOCK, langs: env.OCR_LANG },
+    ...(trimmed ? [{ image: trimmed, psm: PSM.AUTO, langs: env.OCR_LANG }] : []),
   ];
 }
 
@@ -111,7 +110,7 @@ export async function extractFicha(buffer) {
       } catch { continue; } // uma passada com falha não invalida as demais
       const score = scoreParse(raw);
       results.push({ score, raw });
-      if (score >= 125) break; // já extraiu os campos essenciais
+      if (score >= 115) break; // já extraiu CPF, nome, parcelas e total
     }
     return mergeBest(results);
   } catch (e) {
@@ -123,7 +122,7 @@ export async function extractFicha(buffer) {
 async function recognizeVariant(v) {
   const worker = await getWorker(v.langs);
   await worker.setParameters({ tessedit_pageseg_mode: v.psm, preserve_interword_spaces: '1' });
-  const { data } = await worker.recognize(v.image, v.rotateAuto ? { rotateAuto: true } : {}, { text: true, blocks: true });
+  const { data } = await worker.recognize(v.image, {}, { text: true, blocks: true });
   const words = [];
   for (const block of data.blocks ?? []) {
     for (const para of block.paragraphs ?? []) {

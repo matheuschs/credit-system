@@ -72,7 +72,7 @@ Rode as migrations **antes** de liberar o código novo, quando houver arquivos `
 
 Na aba **Crediário**, administradores podem clicar em **Importar foto da ficha** para abrir a câmera (ou escolher da galeria), tirar a foto e conferir os dados extraídos antes de salvar.
 
-- O reconhecimento é feito **localmente com Tesseract.js (`por+eng`)** no backend, após pré-processamento da imagem com `sharp` (recorte do fundo, ampliação, contraste, nitidez e múltiplas passadas): nenhuma foto é enviada a API externa nem armazenada.
+- O reconhecimento é feito **localmente com Tesseract.js (`por`)** no backend, após pré-processamento da imagem com `sharp` (recorte do fundo, ampliação, contraste, nitidez e múltiplas passadas): nenhuma foto é enviada a API externa nem armazenada.
 - Na primeira execução, os modelos de idioma são baixados e guardados em `data/ocr` (volume `ocrdata` no Docker); nas próximas vezes funciona offline.
 - Se a ficha ocupar pouco da foto, arraste sobre o cartão na tela para **recortar e ampliar** antes de analisar. Letra manuscrita pode gerar incerteza: revise e corrija os campos (ou use **Preencher manualmente**) antes de confirmar. A câmera exige **HTTPS** (já obrigatório para o login).
 - Configurações opcionais: `OCR_LANG=por`, `OCR_CONF_MIN=75` em `backend/.env`.
