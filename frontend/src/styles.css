@@ -282,6 +282,21 @@ button.ss-trigger:disabled { background: var(--field-disabled); color: var(--mut
 .ss-empty { padding: .5rem .65rem; color: var(--muted); font-size: .9rem; }
 @media (max-width: 30rem) { .ss-panel { max-height: 15rem; } }
 
+/* importação de ficha por foto (câmera + OCR local) */
+.import-camera { display: grid; place-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; max-height: 45vh; }
+.import-video, .import-preview { display: block; width: 100%; max-height: 45vh; object-fit: contain; }
+.import-video.hidden { display: none; }
+.import-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .9rem 0; }
+.import-warnings { background: var(--b-draft-bg); color: var(--b-draft-fg); border-radius: var(--r-field); padding: .75rem 1rem; margin: .75rem 0; }
+.import-warnings ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+.import-ocr-text summary { cursor: pointer; font-weight: 700; }
+.import-ocr-text pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .9rem; color: var(--muted); max-height: 12rem; overflow: auto; }
+.grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.import-payments { display: grid; gap: .75rem; }
+.import-payment-row { display: grid; grid-template-columns: repeat(3, minmax(7rem, 1fr)) auto; gap: .5rem; align-items: end; }
+.import-payment-row button { min-height: 2.75rem; }
+@media (max-width: 30rem) { .import-payment-row { grid-template-columns: 1fr 1fr; } }
+
 /* entrada */
 .login { max-width: 24rem; margin: 0 auto; padding: 14vh 1.25rem 2rem; }
 .login form { grid-template-columns: 1fr; border-radius: var(--r-big); box-shadow: var(--shadow-md); }

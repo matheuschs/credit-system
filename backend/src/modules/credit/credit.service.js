@@ -72,7 +72,7 @@ export async function receiveInstallments(db, customerId, data, user) {
     received_amount: card ? null : data.amount, user_id: user.id,
   });
   for (const a of allocations) await insert(db, 'payment_allocations', { payment_id: payment.id, ...a });
-  if (!card && !when.history) {
+  if (!card && !when.history && !data.noCash) {
     await insert(db, 'cash_transactions', {
       direction: 'IN', amount: data.amount, occurred_at: when.ts, money_location: method.code === 'CASH' ? 'DRAWER' : 'BANK',
       payment_method_id: data.payment_method_id, source_type: 'PAYMENT', payment_id: payment.id,

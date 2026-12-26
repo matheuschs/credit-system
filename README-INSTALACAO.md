@@ -68,6 +68,15 @@ docker compose exec app npm run migrate --prefix backend
 
 Rode as migrations **antes** de liberar o código novo, quando houver arquivos `.sql` novos.
 
+## Importação de ficha por foto (OCR)
+
+Na aba **Crediário**, administradores podem clicar em **Importar foto da ficha** para abrir a câmera (ou escolher da galeria), tirar a foto e conferir os dados extraídos antes de salvar.
+
+- O reconhecimento é feito **localmente com Tesseract.js (`por`)** no backend: nenhuma foto é enviada a API externa nem armazenada.
+- Na primeira execução, o modelo de idioma é baixado e guardado em `data/ocr` (volume `ocrdata` no Docker); nas próximas vezes funciona offline.
+- Letra manuscrita pode gerar incerteza: revise sempre os campos e o texto lido pelo OCR antes de confirmar. A câmera exige **HTTPS** (já obrigatório para o login).
+- Configurações opcionais: `OCR_LANG=por`, `OCR_CONF_MIN=75` em `backend/.env`.
+
 ## Segurança operacional
 
 - Mantenha o sistema operacional, Docker e PostgreSQL atualizados.

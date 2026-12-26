@@ -17,6 +17,7 @@ import { accountsRoutes } from './modules/accounts/accounts.routes.js';
 import { purchasesRoutes } from './modules/purchases/purchases.routes.js';
 import { salesRoutes } from './modules/sales/sales.routes.js';
 import { creditRoutes } from './modules/credit/credit.routes.js';
+import { createImportRouter } from './modules/credit/import.routes.js';
 import { expensesRoutes } from './modules/expenses/expenses.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 
@@ -39,6 +40,10 @@ app.use((req, res, next) => {
   }
   next();
 });
+// rota de importação por foto precisa de limite de corpo maior antes do parser global
+const creditImport = createImportRouter();
+app.use('/api/credit/import', helmet(), creditImport);
+app.use('/credit/import', helmet(), creditImport);
 app.use(helmet(), corsMiddleware, express.json({ limit: '100kb' }), api, Router().use('/api', api));
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 // em produção a própria API entrega as telas já compiladas (frontend/dist)

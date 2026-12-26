@@ -29,4 +29,7 @@ export const env = z.object({
   PORT: z.coerce.number().default(3001),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  // importação de ficha por foto (OCR local com Tesseract.js)
+  OCR_LANG: z.string().default('por'),
+  OCR_CONF_MIN: z.coerce.number().int().min(0).max(100).default(75),
 }).parse(process.env);

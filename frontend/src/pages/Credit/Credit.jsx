@@ -13,6 +13,7 @@ import Modal from '../../components/Modal.jsx';
 import Sheet from './Sheet.jsx';
 import SearchSelect from '../../components/SearchSelect.jsx';
 import { opt, pairs } from '../../components/options.js';
+import ImportFichaModal from '../../components/ImportFichaModal.jsx';
 
 export default function Credit({ me }) {
   const [debtors, setDebtors] = useState([]);
@@ -20,6 +21,7 @@ export default function Credit({ me }) {
   const [methods, setMethods] = useState([]);
   const [open, setOpen] = useState(null);
   const [picking, setPicking] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [situation, setSituation] = useState('');
