@@ -7,7 +7,7 @@ import PageHero from '../../components/PageHero.jsx';
 import Pager from '../../components/Pager.jsx';
 import Stat from '../../components/Stat.jsx';
 import { paginate } from '../../components/paginate.js';
-import { AlertTriangle, CalendarClock, HandCoins, Search, Users } from 'lucide-react';
+import { AlertTriangle, Camera, CalendarClock, HandCoins, Search, Users } from 'lucide-react';
 import ScoreRing from '../../components/ScoreRing.jsx';
 import Modal from '../../components/Modal.jsx';
 import Sheet from './Sheet.jsx';
@@ -59,6 +59,9 @@ export default function Credit({ me }) {
   return (
     <>
       <PageHero icon={HandCoins} tone="amber" title="Crediário" subtitle="Clientes com saldo em aberto, atrasos e score. Clique em um cliente para abrir a ficha.">
+        {me?.role === 'ADMIN' && (
+          <button onClick={() => setImporting(true)}><Camera size={16} aria-hidden="true" /> Importar foto da ficha</button>
+        )}
         <button onClick={() => setPicking(true)}><Search size={16} aria-hidden="true" /> Abrir ficha de cliente</button>
       </PageHero>
       {error && <p role="alert">{error}</p>}
@@ -101,6 +104,7 @@ export default function Credit({ me }) {
       </div>
       {view.count > 0 && <Pager page={view.page} count={view.count} size={view.size} shown={view.rows.length} noun="clientes" onPage={setPage} />}
 
+      {importing && <ImportFichaModal onClose={() => setImporting(false)} onDone={load} />}
       {picking && (
         <Modal title="Abrir ficha de cliente" onClose={() => setPicking(false)}>
           <form onSubmit={(e) => { e.preventDefault(); const c = customers.find((x) => x.id === new FormData(e.target).get('customer')); if (c) { setPicking(false); setOpen(c); } }}>
