@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { createSheet, receiveInstallments, sheetsOf } from './credit.service.js';
 
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
-const validCpf = (cpf) => {
+export const validCpf = (cpf) => {
   if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
   return [9, 10].every((n) => {
     const sum = [...cpf.slice(0, n)].reduce((acc, d, i) => acc + Number(d) * (n + 1 - i), 0);
@@ -36,7 +36,7 @@ function parseDayMonth(value, refDate) {
   return iso;
 }
 
-// normaliza o JSON do modelo de visão para revisão humana; nunca grava no banco
+// normaliza o JSON extraído do OCR para revisão humana; nunca grava no banco
 export function normalize(raw, todayStr = new Date().toISOString().slice(0, 10)) {
   const c = raw?.customer ?? {};
   const s = raw?.sheet ?? {};

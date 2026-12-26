@@ -46,3 +46,23 @@ test('parseOCR extrai cliente, objeto, parcelas, pagamentos e datas destacadas',
   assert.ok(raw.needs_review.length > 0, 'palavras manuscritas de baixa confiança devem gerar aviso');
   assert.equal(raw.ocr_text, 'CREDIÁRIO ...');
 });
+
+test('parseOCR recupera CPF e parcelas com letras confundidas e cabeçalho de tabela imperfeito', async () => {
+  const { parseOCR } = await import('../src/modules/credit/ocr-parser.js');
+  const words = [
+    w('CPF:', 100, 100), w('624.963.073-2Z', 180, 100, 60),
+    w('Nome:', 100, 160), w('Maria', 180, 160, 60), w('Silva', 260, 160, 62),
+    w('Objeto:', 100, 220), w('Cooktop', 180, 220, 70), w('R$', 300, 220), w('1O', 340, 220, 55),
+    w('x', 390, 220), w('120,00', 420, 220, 68), w('de', 520, 220), w('1.200,00', 560, 220, 72),
+    w('DATA', 100, 300), w('IMP.', 240, 300), w('SALDO', 360, 300),
+    w('DATA', 540, 300), w('IMP.', 680, 300), w('SALDC', 800, 300, 55),
+    w('30,8', 100, 360, 65), w('100', 240, 360, 75), w('1,100', 360, 360, 70),
+  ];
+  const raw = parseOCR({ text: 'CPF: 624.963.073-2Z Nome: Maria Silva ... DATA IMP. SALDO DATA IMP. SALDC', words });
+  assert.equal(raw.customer.cpf, '624.963.073-22');
+  assert.equal(raw.customer.full_name, 'Maria Silva');
+  assert.equal(Number(raw.sheet.installments), 10);
+  assert.equal(raw.sheet.total, '1.200,00');
+  assert.equal(raw.payments.length, 1);
+  assert.deepEqual(raw.payments.map((p) => [p.day_month, p.amount, p.balance]), [['30,8', '100', '1,100']]);
+});

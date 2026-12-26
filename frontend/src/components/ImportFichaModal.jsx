@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Camera, Crop, ImagePlus, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { api } from '../services/api.js';
 import Modal from './Modal.jsx';
 
 const uuid = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 const MAX_SIDE = 1600;
+const EMPTY = {
+  customer: { full_name: '', cpf: '', phone: '', street: '', street_number: '', district: '', city: '' },
+  sheet: { description: '', total: '', installments: '', sold_on: '', first_due_date: '' },
+  payments: [], due_markers: [], warnings: [], ocr_text: '',
+};
 
 function canvasJpeg(source, width, height) {
   const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
@@ -30,14 +35,20 @@ async function resizeFile(file) {
   }
 }
 
+function rectOf(a, b) {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+}
+
 export default function ImportFichaModal({ onClose, onDone }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const fileRef = useRef(null);
   const [camera, setCamera] = useState('starting'); // starting | ready | denied | unavailable
   const [preview, setPreview] = useState('');
-  const [image, setImage] = useState(null);
+  const [crop, setCrop] = useState(null);
+  const [drag, setDrag] = useState(null);
   const [data, setData] = useState(null);
+  const [errors, setErrors] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -86,15 +97,17 @@ export default function ImportFichaModal({ onClose, onDone }) {
     const dataUrl = canvasJpeg(video, video.videoWidth, video.videoHeight);
     stopCamera();
     setPreview(dataUrl);
-    setImage({ data: dataUrl.split(',')[1], mime: 'image/jpeg' });
+    setCrop(null);
     setData(null);
+    setErrors([]);
     setError('');
   }
 
   async function retake() {
     setPreview('');
-    setImage(null);
+    setCrop(null);
     setData(null);
+    setErrors([]);
     await startCamera();
   }
 
@@ -105,21 +118,74 @@ export default function ImportFichaModal({ onClose, onDone }) {
     stopCamera();
     setError('');
     setData(null);
+    setErrors([]);
+    setCrop(null);
     try {
-      const dataUrl = await resizeFile(file);
-      setPreview(dataUrl);
-      setImage({ data: dataUrl.split(',')[1], mime: 'image/jpeg' });
+      setPreview(await resizeFile(file));
     } catch {
       setError('Não foi possível ler essa imagem. Tente outra foto.');
     }
   }
 
+  function pointOf(event) {
+    const box = event.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)),
+      y: Math.max(0, Math.min(1, (event.clientY - box.top) / box.height)),
+    };
+  }
+
+  function onCropDown(event) {
+    if (event.button !== 0) return;
+    const p = pointOf(event);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+  }
+
+  function onCropMove(event) {
+    if (!drag) return;
+    const p = pointOf(event);
+    setDrag((d) => ({ ...d, x1: p.x, y1: p.y }));
+  }
+
+  function onCropUp() {
+    if (!drag) return;
+    const r = rectOf({ x: drag.x0, y: drag.y0 }, { x: drag.x1, y: drag.y1 });
+    if (r.w >= 0.08 && r.h >= 0.08) setCrop(r);
+    setDrag(null);
+  }
+
+  async function croppedImage() {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = preview;
+    });
+    const sx = crop ? Math.round(crop.x * img.width) : 0;
+    const sy = crop ? Math.round(crop.y * img.height) : 0;
+    const sw = crop ? Math.max(1, Math.round(crop.w * img.width)) : img.width;
+    const sh = crop ? Math.max(1, Math.round(crop.h * img.height)) : img.height;
+    const zoom = Math.max(1, Math.min(4, 1600 / Math.max(sw, sh)));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(sw * zoom);
+    canvas.height = Math.round(sh * zoom);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    return { data: canvas.toDataURL('image/jpeg', 0.9).split(',')[1], mime: 'image/jpeg' };
+  }
+
   async function analyze() {
-    if (!image) return;
+    if (!preview) return;
     setBusy(true);
     setError('');
+    setErrors([]);
     try {
-      setData(await api('/credit/import/analyze', { method: 'POST', body: image, key: uuid() }));
+      const image = await croppedImage();
+      const result = await api('/credit/import/analyze', { method: 'POST', body: image, key: uuid() });
+      setData(result);
+      setErrors(result.errors ?? []);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -127,10 +193,23 @@ export default function ImportFichaModal({ onClose, onDone }) {
     }
   }
 
+  function startManual() {
+    stopCamera();
+    setData(structuredClone(EMPTY));
+    setErrors([]);
+    setError('');
+  }
+
+  const update = (fn) => {
+    setErrors([]);
+    setData(fn);
+  };
+
   async function save(event) {
     event.preventDefault();
     setBusy(true);
     setError('');
+    setErrors([]);
     try {
       const body = {
         customer: data.customer,
@@ -145,6 +224,7 @@ export default function ImportFichaModal({ onClose, onDone }) {
       onClose();
     } catch (e) {
       setError(e.message);
+      setErrors([e.message]);
     } finally {
       setBusy(false);
     }
@@ -152,9 +232,12 @@ export default function ImportFichaModal({ onClose, onDone }) {
 
   const field = (group, key, label, props = {}) => (
     <label>{label}
-      <input value={data[group][key] ?? ''} onChange={(e) => setData((d) => ({ ...d, [group]: { ...d[group], [key]: e.target.value } }))} {...props} />
+      <input value={data[group][key] ?? ''}
+        onChange={(e) => update((d) => ({ ...d, [group]: { ...d[group], [key]: e.target.value } }))} {...props} />
     </label>
   );
+
+  const box = drag ? rectOf({ x: drag.x0, y: drag.y0 }, { x: drag.x1, y: drag.y1 }) : crop;
 
   return (
     <Modal title="Importar foto da ficha de crediário" onClose={onClose}>
@@ -164,23 +247,33 @@ export default function ImportFichaModal({ onClose, onDone }) {
       <input ref={fileRef} type="file" accept="image/*" onChange={chooseGallery} className="sr" aria-label="Escolher foto da galeria" />
       <div className="import-camera">
         {!preview && camera === 'starting' && <p className="loading">Abrindo câmera…</p>}
-        {!preview && <video ref={videoRef} autoPlay playsInline muted className={`import-video${preview ? ' hidden' : ''}`} />}
-        {preview && <img src={preview} alt="Foto da ficha" className="import-preview" />}
+        {!preview && <video ref={videoRef} autoPlay playsInline muted className="import-video" />}
+        {preview && (
+          <div className="import-preview-wrap" onPointerDown={onCropDown} onPointerMove={onCropMove} onPointerUp={onCropUp} onPointerCancel={() => setDrag(null)}>
+            <img src={preview} alt="Foto da ficha" className="import-preview" draggable={false} />
+            {box && (
+              <div className="import-crop-box" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} />
+            )}
+          </div>
+        )}
       </div>
       <div className="import-actions">
         {!preview && camera === 'ready' && <button type="button" onClick={capture}><Camera size={16} aria-hidden="true" /> Tirar foto</button>}
         {preview && (
           <>
             <button type="button" disabled={busy} onClick={analyze}><Camera size={16} aria-hidden="true" /> {busy ? 'Lendo a ficha…' : 'Analisar foto'}</button>
+            {crop && <button type="button" disabled={busy} onClick={() => setCrop(null)}><Crop size={16} aria-hidden="true" /> Limpar recorte</button>}
             <button type="button" onClick={retake}><RefreshCw size={16} aria-hidden="true" /> Tirar outra foto</button>
           </>
         )}
         <button type="button" onClick={() => fileRef.current?.click()}><ImagePlus size={16} aria-hidden="true" /> Escolher da galeria</button>
+        <button type="button" onClick={startManual}>Preencher manualmente</button>
       </div>
+      {preview && !data && <p className="note">Se a ficha ocupar pouco da foto, arraste o mouse ou o dedo sobre o cartão para recortar antes de analisar.</p>}
 
       {data && (
         <form onSubmit={save}>
-          {data.errors?.length > 0 && <p role="alert">{data.errors.join('. ')}</p>}
+          {errors.length > 0 && <p role="alert">{errors.join('. ')}</p>}
           {data.warnings?.length > 0 && (
             <div className="import-warnings">
               <strong>Confira estes pontos antes de salvar</strong>
@@ -218,19 +311,19 @@ export default function ImportFichaModal({ onClose, onDone }) {
           <div className="import-payments">
             {data.payments.map((p, i) => (
               <div className="import-payment-row" key={i}>
-                <label>Data<input type="date" value={p.date ?? ''} onChange={(e) => setData((d) => ({ ...d, payments: d.payments.map((row, n) => (n === i ? { ...row, date: e.target.value } : row)) }))} /></label>
-                <label>Valor<input inputMode="decimal" value={p.amount ?? ''} onChange={(e) => setData((d) => ({ ...d, payments: d.payments.map((row, n) => (n === i ? { ...row, amount: e.target.value } : row)) }))} /></label>
-                <label>Saldo<input inputMode="decimal" value={p.balance ?? ''} onChange={(e) => setData((d) => ({ ...d, payments: d.payments.map((row, n) => (n === i ? { ...row, balance: e.target.value } : row)) }))} /></label>
-                <button type="button" aria-label="Remover pagamento" onClick={() => setData((d) => ({ ...d, payments: d.payments.filter((_, n) => n !== i) }))}><Trash2 size={16} aria-hidden="true" /></button>
+                <label>Data<input type="date" value={p.date ?? ''} onChange={(e) => update((d) => ({ ...d, payments: d.payments.map((row, n) => (n === i ? { ...row, date: e.target.value } : row)) }))} /></label>
+                <label>Valor<input inputMode="decimal" value={p.amount ?? ''} onChange={(e) => update((d) => ({ ...d, payments: d.payments.map((row, n) => (n === i ? { ...row, amount: e.target.value } : row)) }))} /></label>
+                <label>Saldo<input inputMode="decimal" value={p.balance ?? ''} onChange={(e) => update((d) => ({ ...d, payments: d.payments.map((row, n) => (n === i ? { ...row, balance: e.target.value } : row)) }))} /></label>
+                <button type="button" aria-label="Remover pagamento" onClick={() => update((d) => ({ ...d, payments: d.payments.filter((_, n) => n !== i) }))}><Trash2 size={16} aria-hidden="true" /></button>
               </div>
             ))}
-            <button type="button" onClick={() => setData((d) => ({ ...d, payments: [...d.payments, { date: '', amount: '', balance: '' }] }))}><Plus size={16} aria-hidden="true" /> Adicionar pagamento</button>
+            <button type="button" onClick={() => update((d) => ({ ...d, payments: [...d.payments, { date: '', amount: '', balance: '' }] }))}><Plus size={16} aria-hidden="true" /> Adicionar pagamento</button>
           </div>
 
           {data.due_markers?.length > 0 && <p className="note">Datas destacadas sem valor (não viraram pagamento): {data.due_markers.join(', ')}</p>}
 
           <div className="form-actions">
-            <button disabled={busy || data.errors?.length > 0}>Confirmar cadastro</button>
+            <button disabled={busy}>Confirmar cadastro</button>
             <button type="button" onClick={onClose}>Cancelar</button>
           </div>
         </form>
